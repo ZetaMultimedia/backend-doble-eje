@@ -1,9 +1,11 @@
-import { model, Schema, Types } from "mongoose";
+import { model, Schema } from "mongoose";
 
 interface PromoType {
-	name: String;
+	name: string;
 	value: number;
 	active: boolean;
+	uses: number;
+	expiration: Date;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -11,28 +13,23 @@ interface PromoType {
 const promoSchema = new Schema<PromoType>(
 	{
 		name: { type: String, required: true, unique: true },
-		value: { type: Number, required: true },
+		value: { type: Number, required: true , max: 100, min: 5},
 		active: { type: Boolean, default: false },
-	},
-	{
-		// 2. Configuración de timestamps con hora de Argentina
-		// en front formatear usando:
-		// new Date(product.createdAt).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
-		timestamps: {
-			createdAt: "createdAt",
-			updatedAt: "updatedAt",
-			currentTime: () => {
-				// Opción A: Forzar la hora de Argentina usando Intl
-				const now = new Date();
-				const argentinaTime = new Date(
-					now.toLocaleString("en-US", {
-						timeZone: "America/Argentina/Buenos_Aires",
-					}),
-				);
-				return argentinaTime;
-			},
+		uses: {
+			type: Schema.Types.Mixed,
+			required: true,
+			default: 1,
+		},
+		expiration: {
+			type: Date,
+			required: true,
+			default: () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 		},
 	},
+	{ timestamps: true },
 );
 
-const CouponModel = model<PromoType>("Promo", promoSchema, "Promos");
+const PromoModel = model<PromoType>("Promo", promoSchema, "Promos");
+
+export type { PromoType };
+export { PromoModel };

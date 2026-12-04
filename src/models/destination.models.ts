@@ -54,23 +54,7 @@ const deliveryLocationSchema = new Schema<IDeliveryLocation>(
 			required: true,
 		},
 	},
-	{
-		timestamps: {
-			createdAt: "createdAt",
-			updatedAt: "updatedAt",
-			currentTime: () => {
-				// Opción A: Forzar la hora de Argentina usando Intl
-				const now = new Date();
-				const argentinaTime = new Date(
-					now.toLocaleString("en-US", {
-						timeZone: "America/Argentina/Buenos_Aires",
-					}),
-				);
-				return argentinaTime;
-			},
-		},
-		collection: "Shipping", // Nombre explícito de la colección en Mongo
-	},
+	{ timestamps: true, collection: "Shipping" },
 );
 
 // Índice geoespacial para consultas futuras
