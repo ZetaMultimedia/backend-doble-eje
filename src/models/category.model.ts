@@ -24,25 +24,7 @@ const categorySchema = new Schema<Category>(
 			required: true,
 		},
 	},
-	{
-		// 2. Configuración de timestamps con hora de Argentina
-		// en front formatear usando:
-		// new Date(product.createdAt).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })
-		timestamps: {
-			createdAt: "createdAt",
-			updatedAt: "updatedAt",
-			currentTime: () => {
-				// Opción A: Forzar la hora de Argentina usando Intl
-				const now = new Date();
-				const argentinaTime = new Date(
-					now.toLocaleString("en-US", {
-						timeZone: "America/Argentina/Buenos_Aires",
-					}),
-				);
-				return argentinaTime;
-			},
-		},
-	},
+	{ timestamps: true },
 );
 
 const CategoryModel = model<Category>("Category", categorySchema, "Categories");
