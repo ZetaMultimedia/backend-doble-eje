@@ -23,9 +23,11 @@ interface Order {
 	currency: CURRENCY;
 	coupon: string;
 	status: ORDER_STATUS;
+	cash_payment: boolean;
 	mercadopago_preference_id?: string;
 	mercadopago_payment_id?: string;
 	createdAt: Date;
+	updatedAt: Date;
 }
 
 const orderItemSchema = new Schema<OrderItem>(
@@ -57,13 +59,14 @@ const orderSchema = new Schema<Order>(
 			default: ORDER_STATUS.PENDING,
 			required: true,
 		},
+		cash_payment: { type: Boolean, default: false, required: true },
 		mercadopago_preference_id: { type: String },
 		mercadopago_payment_id: { type: String },
 	},
 	{ timestamps: true },
 );
 
-const OrderModel = model<Order>("Order", orderSchema);
+const OrderModel = model<Order>("Order", orderSchema, "Orders");
 
 export type { Order, OrderItem };
 export { ORDER_STATUS, OrderModel };
