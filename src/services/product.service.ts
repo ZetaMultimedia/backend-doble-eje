@@ -1,0 +1,51 @@
+import { QueryFilter, SortOrder } from "mongoose";
+import { CategoryModel } from "../models/category.model.js";
+import { Product, ProductModel } from "../models/product.model.js";
+
+type NewProduct = Omit<Product, "createdAt" | "updatedAt">;
+type ProductChanges = Partial<Omit<NewProduct, "createdBy_id">>;
+
+interface ListOptions {
+	filter: QueryFilter<Product>;
+	sort: Record<string, SortOrder>;
+	skip: number;
+	limit: number;
+}
+
+export const productServices = {
+	list: async ({ filter, sort, skip, limit }: ListOptions) => {
+		const [items, total] = await Promise.all([
+			ProductModel.find(filter)
+				.populate("category_id", "name")
+				.sort(sort)
+				.skip(skip)
+				.limit(limit),
+			ProductModel.countDocuments(filter),
+		]);
+		return { items, total };
+	},
+	findById: async (id: string) => {
+		return await ProductModel.findById(id).populate("category_id", "name");
+	},
+	create: async (product: NewProduct) => {
+		return await ProductModel.create(product);
+	},
+	update: async (id: string, changes: ProductChanges) => {
+		return await ProductModel.findByIdAndUpdate(id, changes, {
+			new: true,
+			runValidators: true,
+		}).populate("category_id", "name");
+	},
+	deactivate: async (id: string) => {
+		return await ProductModel.findByIdAndUpdate(
+			id,
+			{ active: false },
+			{ new: true },
+		);
+	},
+	categoryExists: async (id: string) => {
+		return Boolean(await CategoryModel.exists({ _id: id, active: true }));
+	},
+};
+
+export type { NewProduct, ProductChanges };
