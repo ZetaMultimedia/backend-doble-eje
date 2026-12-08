@@ -4,7 +4,21 @@ type ErrorBody = { status: number; message: string };
 
 const ERROR_MAP: Record<string, ErrorBody> = {
 	"INVALID-PAGINATION": { status: 400, message: "Parámetros incorrectos" },
+	"INVALID-USER-ID": { status: 400, message: "El id de usuario no es válido" },
 	"USER-NOT-FOUND": { status: 404, message: "Usuario no encontrado" },
+	"EMAIL-ALREADY-IN-USE": { status: 409, message: "El email ya está en uso" },
+	"CANNOT-DELETE-SELF": {
+		status: 400,
+		message: "No podés eliminar tu propio usuario",
+	},
+	"CANNOT-DEACTIVATE-SELF": {
+		status: 400,
+		message: "No podés desactivar tu propio usuario",
+	},
+	"CANNOT-DEMOTE-SELF": {
+		status: 400,
+		message: "No podés cambiar tu propio rol de Master Admin",
+	},
 };
 
 export function errorHandler(

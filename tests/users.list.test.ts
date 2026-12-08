@@ -45,14 +45,14 @@ type AuthUser = {
 	_id: string;
 	email: string;
 	role: USER_ROLE;
-	active: boolean;
+	isActive: boolean;
 };
 
 const makeAuthUser = (overrides: Partial<AuthUser> = {}): AuthUser => ({
 	_id: "507f1f77bcf86cd799439011",
 	email: "master@dobleeje.com",
 	role: USER_ROLE.MASTER_ADMIN,
-	active: true,
+	isActive: true,
 	...overrides,
 });
 
@@ -85,18 +85,18 @@ describe("GET /api/users", () => {
 		const users = [
 			{
 				_id: "u1",
-				name: "Ana",
-				lastname: "Perez",
+				firstName: "Ana",
+				lastName: "Perez",
 				email: "ana@test.com",
-				active: true,
+				isActive: true,
 				role: USER_ROLE.CLIENT,
 			},
 			{
 				_id: "u2",
-				name: "Luis",
-				lastname: "Gomez",
+				firstName: "Luis",
+				lastName: "Gomez",
 				email: "luis@test.com",
-				active: false,
+				isActive: false,
 				role: USER_ROLE.ADMIN,
 			},
 		];
@@ -210,10 +210,11 @@ describe("GET /api/users", () => {
 			[
 				{
 					_id: "u1",
-					name: "Ana",
+					firstName: "Ana",
+					lastName: "Perez",
 					email: "ana@test.com",
 					role: USER_ROLE.CLIENT,
-					active: true,
+					isActive: true,
 				},
 			],
 			1,

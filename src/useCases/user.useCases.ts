@@ -1,8 +1,12 @@
+import bcrypt from "bcryptjs";
+import { isValidObjectId } from "mongoose";
+import { USER_ROLE } from "../models/user.model.js";
 import { userServices } from "../services/user.service.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 100;
+const SALT_ROUNDS = 10;
 
 function parsePositiveInt(
 	value: unknown,
@@ -25,6 +29,41 @@ function parsePositiveInt(
 	return parsed;
 }
 
+function assertValidId(id: string) {
+	if (!isValidObjectId(id)) throw new Error("INVALID-USER-ID");
+}
+
+function normalizeEmail(email: string) {
+	return email.trim().toLowerCase();
+}
+
+function isMongoDuplicateError(error: unknown): boolean {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		"code" in error &&
+		(error as { code?: unknown }).code === 11000
+	);
+}
+
+export interface CreateUserInput {
+	firstName: string;
+	lastName: string;
+	email: string;
+	password: string;
+	role?: USER_ROLE;
+	isActive?: boolean;
+}
+
+export interface UpdateUserInput {
+	firstName?: string;
+	lastName?: string;
+	email?: string;
+	password?: string;
+	role?: USER_ROLE;
+	isActive?: boolean;
+}
+
 export const userUseCases = {
 	list: async (query: { page?: unknown; limit?: unknown }) => {
 		const page = parsePositiveInt(query.page, DEFAULT_PAGE, "page");
@@ -42,6 +81,85 @@ export const userUseCases = {
 				totalPages,
 			},
 		};
+	},
+
+	getById: async (id: string) => {
+		assertValidId(id);
+		const user = await userServices.findById(id);
+		if (!user) throw new Error("USER-NOT-FOUND");
+		return user;
+	},
+
+	create: async (input: CreateUserInput) => {
+		const email = normalizeEmail(input.email);
+		const existing = await userServices.findByEmail(email);
+		if (existing) throw new Error("EMAIL-ALREADY-IN-USE");
+
+		const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+
+		try {
+			const created = await userServices.create({
+				firstName: input.firstName.trim(),
+				lastName: input.lastName.trim(),
+				email,
+				passwordHash,
+				role: input.role ?? USER_ROLE.CLIENT,
+				isActive: input.isActive ?? true,
+			});
+			return created;
+		} catch (error) {
+			if (isMongoDuplicateError(error)) throw new Error("EMAIL-ALREADY-IN-USE");
+			throw error;
+		}
+	},
+
+	updateById: async (id: string, input: UpdateUserInput, requesterId: string) => {
+		assertValidId(id);
+		const current = await userServices.findById(id);
+		if (!current) throw new Error("USER-NOT-FOUND");
+
+		if (id === requesterId) {
+			if (input.isActive === false) throw new Error("CANNOT-DEACTIVATE-SELF");
+			if (input.role && input.role !== USER_ROLE.MASTER_ADMIN) {
+				throw new Error("CANNOT-DEMOTE-SELF");
+			}
+		}
+
+		const data: UpdateUserInput & { passwordHash?: string } = {};
+		if (input.firstName !== undefined) data.firstName = input.firstName.trim();
+		if (input.lastName !== undefined) data.lastName = input.lastName.trim();
+		if (input.role !== undefined) data.role = input.role;
+		if (input.isActive !== undefined) data.isActive = input.isActive;
+
+		if (input.email !== undefined) {
+			const email = normalizeEmail(input.email);
+			const existing = await userServices.findByEmail(email);
+			if (existing && String(existing._id) !== id) {
+				throw new Error("EMAIL-ALREADY-IN-USE");
+			}
+			data.email = email;
+		}
+
+		if (input.password !== undefined) {
+			data.passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+		}
+
+		try {
+			const updated = await userServices.updateById(id, data);
+			if (!updated) throw new Error("USER-NOT-FOUND");
+			return updated;
+		} catch (error) {
+			if (isMongoDuplicateError(error)) throw new Error("EMAIL-ALREADY-IN-USE");
+			throw error;
+		}
+	},
+
+	deleteById: async (id: string, requesterId: string) => {
+		assertValidId(id);
+		if (id === requesterId) throw new Error("CANNOT-DELETE-SELF");
+		const deleted = await userServices.deleteById(id);
+		if (!deleted) throw new Error("USER-NOT-FOUND");
+		return deleted;
 	},
 };
 

@@ -23,12 +23,12 @@ async function verifyToken(req: Request, res: Response, next: NextFunction) {
 			return res.status(401).json({ message: "Token inválido" });
 		}
 		const user = await UserModel.findById(payload.id).select(
-			"email role active",
+			"email role isActive",
 		);
 		if (!user) {
 			return res.status(401).json({ message: "Usuario no encontrado" });
 		}
-		if (!user.active) {
+		if (!user.isActive) {
 			return res.status(401).json({ message: "Usuario inactivo" });
 		}
 
