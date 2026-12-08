@@ -231,6 +231,61 @@ describe("PATCH /api/users/:id", () => {
 		expect(userFindByIdAndUpdateMock).not.toHaveBeenCalled();
 	});
 
+	it("impide degradar a otro master admin", async () => {
+		mockAuth();
+		mockAuthLookup();
+		userFindByIdMock.mockReturnValueOnce({
+			select: vi.fn().mockResolvedValue({
+				_id: targetId,
+				email: "othermaster@dobleeje.com",
+				role: USER_ROLE.MASTER_ADMIN,
+				isActive: true,
+			}),
+		});
+
+		const res = await request(app)
+			.patch(`/api/users/${targetId}`)
+			.set("Authorization", "Bearer valid-token")
+			.send({ role: "ADMIN" });
+
+		expect(res.status).toBe(400);
+		expect(userFindByIdAndUpdateMock).not.toHaveBeenCalled();
+	});
+
+	it("impide desactivar a otro master admin", async () => {
+		mockAuth();
+		mockAuthLookup();
+		userFindByIdMock.mockReturnValueOnce({
+			select: vi.fn().mockResolvedValue({
+				_id: targetId,
+				email: "othermaster@dobleeje.com",
+				role: USER_ROLE.MASTER_ADMIN,
+				isActive: true,
+			}),
+		});
+
+		const res = await request(app)
+			.patch(`/api/users/${targetId}`)
+			.set("Authorization", "Bearer valid-token")
+			.send({ isActive: false });
+
+		expect(res.status).toBe(400);
+		expect(userFindByIdAndUpdateMock).not.toHaveBeenCalled();
+	});
+
+	it("rechaza asignar rol MASTER_ADMIN por patch", async () => {
+		mockAuth();
+		mockAuthLookup();
+
+		const res = await request(app)
+			.patch(`/api/users/${targetId}`)
+			.set("Authorization", "Bearer valid-token")
+			.send({ role: "MASTER_ADMIN" });
+
+		expect(res.status).toBe(400);
+		expect(userFindByIdAndUpdateMock).not.toHaveBeenCalled();
+	});
+
 	it("rechaza intento de modificar passwordHash directamente", async () => {
 		mockAuth();
 		mockAuthLookup();

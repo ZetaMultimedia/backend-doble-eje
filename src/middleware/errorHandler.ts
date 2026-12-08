@@ -37,6 +37,15 @@ const ERROR_MAP: Record<string, ErrorBody> = {
 	},
 };
 
+function isMongoDuplicateError(error: unknown): boolean {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		"code" in error &&
+		(error as { code?: unknown }).code === 11000
+	);
+}
+
 export function errorHandler(
 	err: unknown,
 	_req: Request,
@@ -54,6 +63,9 @@ export function errorHandler(
 		if (err.name === "CastError" || err.name === "ValidationError") {
 			return res.status(400).json({ message: "Datos inválidos" });
 		}
+	}
+	if (isMongoDuplicateError(err)) {
+		return res.status(409).json({ message: "El email ya está en uso" });
 	}
 
 	const message =
