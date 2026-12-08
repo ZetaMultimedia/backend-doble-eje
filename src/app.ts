@@ -1,6 +1,9 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { NextFunction, Request, Response } from "express";
+import helmet from "helmet";
 import { connectDB } from "./config/connectDb.js";
+import { authRouter } from "./routes/auth.router.js";
 import { orderRouter } from "./routes/order.router.js";
 
 const app = express();
@@ -12,7 +15,11 @@ const allowedOrigins = new Set(
 		.map((origin) => origin.replace(/\/$/, "")),
 );
 
+// Vercel sits behind a proxy; needed so the rate limiter sees the real client IP.
+app.set("trust proxy", 1);
+app.use(helmet());
 app.use(express.json());
+app.use(cookieParser());
 app.use(
 	cors({
 		origin: (origin, callback) => {
@@ -21,6 +28,8 @@ app.use(
 			}
 			return callback(new Error("Origen no permitido por CORS"));
 		},
+		// Required so the browser sends and stores the session cookie.
+		credentials: true,
 	}),
 );
 // En Vercel una instancia puede atender varias solicitudes. connectDB reutiliza
@@ -38,5 +47,6 @@ app.get("/health", (_req, res) => {
 	res.status(200).json({ status: "ok" });
 });
 
+app.use("/api/auth", authRouter);
 app.use("/order", orderRouter);
 export default app;
