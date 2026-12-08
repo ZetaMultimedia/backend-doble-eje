@@ -11,6 +11,14 @@ const ERROR_MAP: Record<string, ErrorBody> = {
 		status: 400,
 		message: "No podés eliminar tu propio usuario",
 	},
+	"CANNOT-DEACTIVATE-MASTER-ADMIN": {
+		status: 400,
+		message: "No se puede desactivar una cuenta Master Admin",
+	},
+	"USER-ALREADY-INACTIVE": {
+		status: 409,
+		message: "El usuario ya está inactivo",
+	},
 	"CANNOT-DEACTIVATE-SELF": {
 		status: 400,
 		message: "No podés desactivar tu propio usuario",

@@ -210,8 +210,80 @@ describe("PATCH /api/users/:id", () => {
 		expect(res.status).toBe(400);
 	});
 
-	it("devuelve 403/401 según permisos", async () => {
-		const resNoAuth = await request(app).patch(`/api/users/${targetId}`).send({ firstName: "X" });
-		expect(resNoAuth.status).toBe(401);
+	it("impide que el master se degrade a sí mismo", async () => {
+		mockAuth();
+		mockAuthLookup();
+		userFindByIdMock.mockReturnValueOnce({
+			select: vi.fn().mockResolvedValue({
+				_id: masterId,
+				email: "master@dobleeje.com",
+				role: USER_ROLE.MASTER_ADMIN,
+				isActive: true,
+			}),
+		});
+
+		const res = await request(app)
+			.patch(`/api/users/${masterId}`)
+			.set("Authorization", "Bearer valid-token")
+			.send({ role: "ADMIN" });
+
+		expect(res.status).toBe(400);
+		expect(userFindByIdAndUpdateMock).not.toHaveBeenCalled();
+	});
+
+	it("rechaza intento de modificar passwordHash directamente", async () => {
+		mockAuth();
+		mockAuthLookup();
+
+		const res = await request(app)
+			.patch(`/api/users/${targetId}`)
+			.set("Authorization", "Bearer valid-token")
+			.send({ passwordHash: "hack" });
+
+		expect(res.status).toBe(400);
+		expect(userFindByIdAndUpdateMock).not.toHaveBeenCalled();
+	});
+
+	it("devuelve 403 para admin", async () => {
+		mockAuth();
+		userFindByIdMock.mockReturnValueOnce({
+			select: vi.fn().mockResolvedValue({
+				_id: masterId,
+				email: "admin@dobleeje.com",
+				role: USER_ROLE.ADMIN,
+				isActive: true,
+			}),
+		});
+
+		const res = await request(app)
+			.patch(`/api/users/${targetId}`)
+			.set("Authorization", "Bearer valid-token")
+			.send({ firstName: "X" });
+
+		expect(res.status).toBe(403);
+	});
+
+	it("devuelve 403 para cliente", async () => {
+		mockAuth();
+		userFindByIdMock.mockReturnValueOnce({
+			select: vi.fn().mockResolvedValue({
+				_id: masterId,
+				email: "client@dobleeje.com",
+				role: USER_ROLE.CLIENT,
+				isActive: true,
+			}),
+		});
+
+		const res = await request(app)
+			.patch(`/api/users/${targetId}`)
+			.set("Authorization", "Bearer valid-token")
+			.send({ firstName: "X" });
+
+		expect(res.status).toBe(403);
+	});
+
+	it("devuelve 401 sin sesión", async () => {
+		const res = await request(app).patch(`/api/users/${targetId}`).send({ firstName: "X" });
+		expect(res.status).toBe(401);
 	});
 });

@@ -60,6 +60,10 @@ export const createUserValidation = [
 
 export const updateUserValidation = [
 	param("id").isMongoId().withMessage("El id de usuario no es válido"),
+	body("passwordHash")
+		.not()
+		.exists()
+		.withMessage("passwordHash no puede ser modificado"),
 	body("firstName")
 		.optional()
 		.isString()

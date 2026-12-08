@@ -157,9 +157,15 @@ export const userUseCases = {
 	deleteById: async (id: string, requesterId: string) => {
 		assertValidId(id);
 		if (id === requesterId) throw new Error("CANNOT-DELETE-SELF");
-		const deleted = await userServices.deleteById(id);
-		if (!deleted) throw new Error("USER-NOT-FOUND");
-		return deleted;
+		const user = await userServices.findById(id);
+		if (!user) throw new Error("USER-NOT-FOUND");
+		if (user.role === USER_ROLE.MASTER_ADMIN) {
+			throw new Error("CANNOT-DEACTIVATE-MASTER-ADMIN");
+		}
+		if (!user.isActive) throw new Error("USER-ALREADY-INACTIVE");
+		const deactivated = await userServices.deleteById(id);
+		if (!deactivated) throw new Error("USER-NOT-FOUND");
+		return deactivated;
 	},
 };
 

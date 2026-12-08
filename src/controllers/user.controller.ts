@@ -62,7 +62,7 @@ export const userControllers = {
 	remove: async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			await userUseCases.deleteById(req.params.id as string, req.user!.id);
-			return res.status(200).json({ message: "Usuario eliminado correctamente" });
+			return res.status(200).json({ message: "Usuario desactivado correctamente" });
 		} catch (error) {
 			return next(error);
 		}

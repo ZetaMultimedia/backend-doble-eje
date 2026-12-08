@@ -52,6 +52,10 @@ export const userServices = {
 	},
 
 	deleteById: async (id: string) => {
-		return await UserModel.findByIdAndDelete(id).select(SAFE_USER_SELECT);
+		return await UserModel.findByIdAndUpdate(
+			id,
+			{ isActive: false },
+			{ new: true, runValidators: true },
+		).select(SAFE_USER_SELECT);
 	},
 };
