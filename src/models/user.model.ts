@@ -1,6 +1,7 @@
 import { model, Schema } from "mongoose";
 
 enum USER_ROLE {
+	MASTER_ADMIN = "MASTER_ADMIN",
 	ADMIN = "ADMIN",
 	CLIENT = "CLIENT",
 }
