@@ -3,6 +3,7 @@ import { USER_ROLE } from "../models/user.model.js";
 import { MAX_LIMIT } from "../useCases/user.useCases.js";
 
 const roles = Object.values(USER_ROLE);
+const assignableRoles = roles.filter((role) => role !== USER_ROLE.MASTER_ADMIN);
 
 export const listUsersValidation = [
 	query("page")
@@ -45,12 +46,12 @@ export const createUserValidation = [
 	body("password")
 		.isString()
 		.withMessage("password es requerido")
-		.isLength({ min: 8 })
-		.withMessage("password debe tener al menos 8 caracteres"),
+		.isLength({ min: 8, max: 128 })
+		.withMessage("password debe tener entre 8 y 128 caracteres"),
 	body("role")
 		.optional()
-		.isIn(roles)
-		.withMessage(`role debe ser uno de: ${roles.join(", ")}`),
+		.isIn(assignableRoles)
+		.withMessage(`role debe ser uno de: ${assignableRoles.join(", ")}`),
 	body("isActive")
 		.optional()
 		.isBoolean()
@@ -91,12 +92,12 @@ export const updateUserValidation = [
 		.optional()
 		.isString()
 		.withMessage("password debe ser texto")
-		.isLength({ min: 8 })
-		.withMessage("password debe tener al menos 8 caracteres"),
+		.isLength({ min: 8, max: 128 })
+		.withMessage("password debe tener entre 8 y 128 caracteres"),
 	body("role")
 		.optional()
-		.isIn(roles)
-		.withMessage(`role debe ser uno de: ${roles.join(", ")}`),
+		.isIn(assignableRoles)
+		.withMessage(`role debe ser uno de: ${assignableRoles.join(", ")}`),
 	body("isActive")
 		.optional()
 		.isBoolean()

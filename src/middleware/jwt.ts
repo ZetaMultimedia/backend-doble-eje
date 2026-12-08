@@ -1,4 +1,5 @@
 import { NextFunction, Response, Request } from "express";
+import { isValidObjectId } from "mongoose";
 import { USER_ROLE, UserModel } from "../models/user.model.js";
 import jwt from "jsonwebtoken";
 
@@ -18,8 +19,14 @@ async function verifyToken(req: Request, res: Response, next: NextFunction) {
 	}
 
 	try {
-		const payload = jwt.verify(authorization.slice(7), jwtSecret);
-		if (typeof payload === "string" || !payload.id) {
+		const payload = jwt.verify(authorization.slice(7), jwtSecret, {
+			algorithms: ["HS256"],
+		});
+		if (
+			typeof payload === "string" ||
+			typeof payload.id !== "string" ||
+			!isValidObjectId(payload.id)
+		) {
 			return res.status(401).json({ message: "Token inválido" });
 		}
 		const user = await UserModel.findById(payload.id).select(
@@ -39,7 +46,7 @@ async function verifyToken(req: Request, res: Response, next: NextFunction) {
 		};
 		next();
 	} catch {
-		return res.status(401).json({ messate: "Token inválido" });
+		return res.status(401).json({ message: "Token inválido" });
 	}
 }
 

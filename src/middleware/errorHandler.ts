@@ -27,6 +27,14 @@ const ERROR_MAP: Record<string, ErrorBody> = {
 		status: 400,
 		message: "No podés cambiar tu propio rol de Master Admin",
 	},
+	"CANNOT-DEMOTE-MASTER-ADMIN": {
+		status: 400,
+		message: "No se puede degradar una cuenta Master Admin",
+	},
+	"ROLE-NOT-ASSIGNABLE": {
+		status: 400,
+		message: "No se puede asignar el rol Master Admin",
+	},
 };
 
 export function errorHandler(
@@ -42,6 +50,9 @@ export function errorHandler(
 		}
 		if (err.message === "Origen no permitido por CORS") {
 			return res.status(403).json({ message: err.message });
+		}
+		if (err.name === "CastError" || err.name === "ValidationError") {
+			return res.status(400).json({ message: "Datos inválidos" });
 		}
 	}
 

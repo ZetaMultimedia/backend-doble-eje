@@ -7,6 +7,14 @@ const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 100;
 const SALT_ROUNDS = 10;
+const ASSIGNABLE_ROLES = [USER_ROLE.ADMIN, USER_ROLE.CLIENT] as const;
+
+function assertAssignableRole(role: USER_ROLE | undefined) {
+	if (role === undefined) return;
+	if (!ASSIGNABLE_ROLES.includes(role as (typeof ASSIGNABLE_ROLES)[number])) {
+		throw new Error("ROLE-NOT-ASSIGNABLE");
+	}
+}
 
 function parsePositiveInt(
 	value: unknown,
@@ -91,6 +99,7 @@ export const userUseCases = {
 	},
 
 	create: async (input: CreateUserInput) => {
+		assertAssignableRole(input.role);
 		const email = normalizeEmail(input.email);
 		const existing = await userServices.findByEmail(email);
 		if (existing) throw new Error("EMAIL-ALREADY-IN-USE");
@@ -123,6 +132,17 @@ export const userUseCases = {
 			if (input.role && input.role !== USER_ROLE.MASTER_ADMIN) {
 				throw new Error("CANNOT-DEMOTE-SELF");
 			}
+		}
+
+		if (current.role === USER_ROLE.MASTER_ADMIN) {
+			if (input.role && input.role !== USER_ROLE.MASTER_ADMIN) {
+				throw new Error("CANNOT-DEMOTE-MASTER-ADMIN");
+			}
+			if (input.isActive === false) {
+				throw new Error("CANNOT-DEACTIVATE-MASTER-ADMIN");
+			}
+		} else {
+			assertAssignableRole(input.role);
 		}
 
 		const data: UpdateUserInput & { passwordHash?: string } = {};

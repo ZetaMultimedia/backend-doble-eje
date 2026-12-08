@@ -159,4 +159,27 @@ describe("POST /api/users", () => {
 		const res = await request(app).post("/api/users").send(validBody);
 		expect(res.status).toBe(401);
 	});
+
+	it("rechaza crear un usuario con rol MASTER_ADMIN", async () => {
+		mockAuth();
+		const res = await request(app)
+			.post("/api/users")
+			.set("Authorization", "Bearer valid-token")
+			.send({ ...validBody, role: "MASTER_ADMIN" });
+
+		expect(res.status).toBe(400);
+		expect(userCreateMock).not.toHaveBeenCalled();
+	});
+
+	it("rechaza password demasiado larga", async () => {
+		mockAuth();
+		const res = await request(app)
+			.post("/api/users")
+			.set("Authorization", "Bearer valid-token")
+			.send({ ...validBody, password: "a".repeat(129) });
+
+		expect(res.status).toBe(400);
+		expect(userCreateMock).not.toHaveBeenCalled();
+	});
+
 });
