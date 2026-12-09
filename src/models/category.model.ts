@@ -26,6 +26,14 @@ const categorySchema = new Schema<Category>(
 	},
 	{ timestamps: true },
 );
+categorySchema.index(
+{ name: 1 },
+{
+    unique: true,
+    name: "category_name_unique_ci",
+    collation: { locale: "es", strength: 1 },
+},
+);
 
 const CategoryModel = model<Category>("Category", categorySchema, "Categories");
 
