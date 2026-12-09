@@ -6,3 +6,8 @@ dist/
 *.log
 coverage/
 .DS_Store
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
