@@ -1,0 +1,507 @@
+import jwt from "jsonwebtoken";
+import mongoose, { Types } from "mongoose";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+
+type App = Parameters<typeof request>[0];
+let app: App;
+let CategoryModel: typeof import("../src/models/category.model").CategoryModel;
+let ProductModel: typeof import("../src/models/product.model").ProductModel;
+let UserModel: typeof import("../src/models/user.model").UserModel;
+
+let memoryServer: { stop: () => Promise<boolean> } | undefined;
+let adminToken: string;
+let clientToken: string;
+let adminId: Types.ObjectId;
+
+const BASE = "/api/categories";
+const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+function signToken(id: Types.ObjectId) {
+  return jwt.sign({ id }, process.env.JWT_KEY as string);
+}
+
+async function createProductIn(categoryId: Types.ObjectId | string) {
+  return await ProductModel.create({
+    name: "Remera",
+    price: 1000,
+    currency: "ARS",
+    stock: 5,
+    active: true,
+    category_id: categoryId,
+    createdBy_id: adminId,
+  });
+}
+
+beforeAll(async () => {
+  process.env.JWT_KEY = "test-secret";
+
+    if (process.env.TEST_MONGO_URI) {
+    process.env.MONGO_URI = process.env.TEST_MONGO_URI;
+  } else {
+    const { MongoMemoryServer } = await import("mongodb-memory-server");
+    const server = await MongoMemoryServer.create();
+    memoryServer = server;
+    process.env.MONGO_URI = server.getUri("category-tests");
+  }
+
+  ({ CategoryModel } = await import("../src/models/category.model"));
+  ({ ProductModel } = await import("../src/models/product.model"));
+  ({ UserModel } = await import("../src/models/user.model"));
+  app = (await import("../src/app")).default;
+
+  await mongoose.connect(process.env.MONGO_URI);
+  await mongoose.connection.dropDatabase();
+  // Crea los índices (incluido el único de name) antes de empezar.
+  await CategoryModel.syncIndexes();
+});
+
+afterAll(async () => {
+  await mongoose.connection.dropDatabase();
+  await mongoose.disconnect();
+  await memoryServer?.stop();
+});
+
+beforeEach(async () => {
+  await Promise.all([
+    CategoryModel.deleteMany({}),
+    ProductModel.deleteMany({}),
+    UserModel.deleteMany({}),
+  ]);
+  const admin = await UserModel.create({
+    name: "Ada",
+    lastname: "Admin",
+    email: "admin@test.com",
+    password: "hash",
+    role: "ADMIN",
+    active: true,
+  });
+  const client = await UserModel.create({
+    name: "Carlos",
+    lastname: "Cliente",
+    email: "client@test.com",
+    password: "hash",
+    role: "CLIENT",
+    active: true,
+  });
+  adminId = admin._id;
+  adminToken = signToken(admin._id);
+  clientToken = signToken(client._id);
+});
+
+describe("Permisos en endpoints de escritura", () => {
+  const someId = new Types.ObjectId().toString();
+  const writes = [
+    { name: "POST /", send: (r: request.Agent) => r.post(BASE).send({ name: "Ropa" }) },
+    { name: "PATCH /:id", send: (r: request.Agent) => r.patch(`${BASE}/${someId}`).send({ name: "Ropa" }) },
+    { name: "DELETE /:id", send: (r: request.Agent) => r.delete(`${BASE}/${someId}`) },
+  ];
+
+  for (const write of writes) {
+    it(`${write.name} sin sesión devuelve 401`, async () => {
+      const res = await write.send(request.agent(app));
+      expect(res.status).toBe(401);
+      expect(res.body.message).toBeTypeOf("string");
+    });
+
+    it(`${write.name} con token inválido devuelve 401`, async () => {
+      const agent = request.agent(app).set(auth("token-falso"));
+      const res = await write.send(agent);
+      expect(res.status).toBe(401);
+    });
+
+    it(`${write.name} con rol CLIENT devuelve 403`, async () => {
+      const agent = request.agent(app).set(auth(clientToken));
+      const res = await write.send(agent);
+      expect(res.status).toBe(403);
+    });
+  }
+
+  it("un CLIENT no crea nada aunque el body sea válido", async () => {
+    await request(app).post(BASE).set(auth(clientToken)).send({ name: "Ropa" });
+    expect(await CategoryModel.countDocuments()).toBe(0);
+  });
+});
+
+describe("GET /api/categories", () => {
+  beforeEach(async () => {
+    await CategoryModel.create([
+      { name: "Zapatos", description: "Calzado", isActive: true },
+      { name: "Abrigos", description: "Invierno", isActive: true },
+      { name: "Outlet", description: "Oculta", isActive: false },
+    ]);
+  });
+
+  it("es público y devuelve solo las activas, ordenadas por nombre", async () => {
+    const res = await request(app).get(BASE);
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((c: { name: string }) => c.name)).toEqual([
+      "Abrigos",
+      "Zapatos",
+    ]);
+  });
+
+  it("un CLIENT también ve solo las activas, aunque pida includeInactive", async () => {
+    const res = await request(app)
+      .get(`${BASE}?includeInactive=true`)
+      .set(auth(clientToken));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(2);
+  });
+
+  it("un visitante sin token no puede ver inactivas con includeInactive", async () => {
+    const res = await request(app).get(`${BASE}?includeInactive=true`);
+    expect(res.body.data).toHaveLength(2);
+  });
+
+  it("un Admin ve todas con includeInactive=true", async () => {
+    const res = await request(app)
+      .get(`${BASE}?includeInactive=true`)
+      .set(auth(adminToken));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(3);
+  });
+
+  it("un Admin sin includeInactive ve solo las activas", async () => {
+    const res = await request(app).get(BASE).set(auth(adminToken));
+    expect(res.body.data).toHaveLength(2);
+  });
+
+  it("devuelve 400 si includeInactive no es booleano", async () => {
+    const res = await request(app).get(`${BASE}?includeInactive=quizas`);
+    expect(res.status).toBe(400);
+  });
+
+  it("devuelve lista vacía (200) si no hay categorías activas", async () => {
+    await CategoryModel.updateMany({}, { isActive: false });
+    const res = await request(app).get(BASE);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([]);
+  });
+});
+
+describe("GET /api/categories/:id", () => {
+  it("devuelve el detalle de una categoría activa sin sesión", async () => {
+    const category = await CategoryModel.create({ name: "Ropa", description: "Prendas" });
+    const res = await request(app).get(`${BASE}/${category._id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      _id: String(category._id),
+      name: "Ropa",
+      description: "Prendas",
+      isActive: true,
+    });
+  });
+
+  it("una categoría inactiva es 404 para el público y para un CLIENT", async () => {
+    const category = await CategoryModel.create({ name: "Oculta", isActive: false });
+    const anon = await request(app).get(`${BASE}/${category._id}`);
+    const client = await request(app)
+      .get(`${BASE}/${category._id}`)
+      .set(auth(clientToken));
+    expect(anon.status).toBe(404);
+    expect(client.status).toBe(404);
+  });
+
+  it("un Admin sí puede ver una categoría inactiva", async () => {
+    const category = await CategoryModel.create({ name: "Oculta", isActive: false });
+    const res = await request(app)
+      .get(`${BASE}/${category._id}`)
+      .set(auth(adminToken));
+    expect(res.status).toBe(200);
+    expect(res.body.data.isActive).toBe(false);
+  });
+
+  it("devuelve 404 si no existe", async () => {
+    const res = await request(app).get(`${BASE}/${new Types.ObjectId()}`);
+    expect(res.status).toBe(404);
+  });
+
+  it("devuelve 400 si el id no es un ObjectId", async () => {
+    const res = await request(app).get(`${BASE}/abc`);
+    expect(res.status).toBe(400);
+    expect(res.body.errors[0].path).toBe("id");
+  });
+});
+
+describe("POST /api/categories", () => {
+  it("crea la categoría (201) con isActive true por defecto", async () => {
+    const res = await request(app)
+      .post(BASE)
+      .set(auth(adminToken))
+      .send({ name: "Ropa", description: "Prendas de vestir" });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({
+      name: "Ropa",
+      description: "Prendas de vestir",
+      isActive: true,
+    });
+    expect(await CategoryModel.countDocuments()).toBe(1);
+  });
+
+  it("permite crearla inactiva y sin descripción", async () => {
+    const res = await request(app)
+      .post(BASE)
+      .set(auth(adminToken))
+      .send({ name: "Borrador", isActive: false });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ isActive: false, description: "" });
+  });
+
+  it("recorta los espacios del nombre", async () => {
+    const res = await request(app)
+      .post(BASE)
+      .set(auth(adminToken))
+      .send({ name: "   Ropa   " });
+    expect(res.status).toBe(201);
+    expect(res.body.data.name).toBe("Ropa");
+  });
+
+  it("acepta nombres largos como 'Electrodomésticos'", async () => {
+    const res = await request(app)
+      .post(BASE)
+      .set(auth(adminToken))
+      .send({ name: "Electrodomésticos" });
+    expect(res.status).toBe(201);
+  });
+
+  it("ignora campos que no corresponden (_id, createdAt)", async () => {
+    const forcedId = new Types.ObjectId().toString();
+    const res = await request(app)
+      .post(BASE)
+      .set(auth(adminToken))
+      .send({ _id: forcedId, name: "Ropa", createdAt: "2000-01-01" });
+    expect(res.status).toBe(201);
+    expect(res.body.data._id).not.toBe(forcedId);
+    expect(res.body.data.createdAt).not.toContain("2000");
+  });
+
+  const invalidBodies: Array<[string, unknown, string]> = [
+    ["sin name", {}, "name"],
+    ["name vacío", { name: "" }, "name"],
+    ["name solo espacios", { name: "    " }, "name"],
+    ["name de 1 carácter", { name: "a" }, "name"],
+    ["name de más de 50 caracteres", { name: "a".repeat(51) }, "name"],
+    ["name que no es texto", { name: 123 }, "name"],
+    ["description que no es texto", { name: "Ropa", description: 5 }, "description"],
+    ["description demasiado larga", { name: "Ropa", description: "x".repeat(256) }, "description"],
+    ["isActive que no es booleano", { name: "Ropa", isActive: "si" }, "isActive"],
+  ];
+  for (const [title, body, field] of invalidBodies) {
+    it(`devuelve 400 con ${title}`, async () => {
+      const res = await request(app).post(BASE).set(auth(adminToken)).send(body as object);
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe("Datos inválidos");
+      expect(
+        res.body.errors.some((e: { path: string }) => e.path === field),
+      ).toBe(true);
+      expect(await CategoryModel.countDocuments()).toBe(0);
+    });
+  }
+
+  it("devuelve 409 si el nombre ya existe", async () => {
+    await CategoryModel.create({ name: "Ropa" });
+    const res = await request(app).post(BASE).set(auth(adminToken)).send({ name: "Ropa" });
+    expect(res.status).toBe(409);
+    expect(await CategoryModel.countDocuments()).toBe(1);
+  });
+
+  it("devuelve 409 aunque cambien mayúsculas, tildes o espacios", async () => {
+    await CategoryModel.create({ name: "Electrónica" });
+    for (const name of ["electrónica", "ELECTRONICA", "  Electronica "]) {
+      const res = await request(app).post(BASE).set(auth(adminToken)).send({ name });
+      expect(res.status, name).toBe(409);
+    }
+  });
+
+  it("dos creaciones simultáneas con el mismo nombre: una 201 y otra 409", async () => {
+    const send = () =>
+      request(app).post(BASE).set(auth(adminToken)).send({ name: "Carrera" });
+    const results = await Promise.all([send(), send(), send()]);
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 409, 409]);
+    expect(await CategoryModel.countDocuments()).toBe(1);
+  });
+
+  it("una categoría inactiva también bloquea el nombre", async () => {
+    await CategoryModel.create({ name: "Ropa", isActive: false });
+    const res = await request(app).post(BASE).set(auth(adminToken)).send({ name: "Ropa" });
+    expect(res.status).toBe(409);
+  });
+});
+
+describe("PATCH /api/categories/:id", () => {
+  it("actualiza los campos enviados y devuelve la categoría", async () => {
+    const category = await CategoryModel.create({ name: "Ropa", description: "Vieja" });
+    const res = await request(app)
+      .patch(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ description: "Nueva", isActive: false });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      name: "Ropa",
+      description: "Nueva",
+      isActive: false,
+    });
+    const saved = await CategoryModel.findById(category._id);
+    expect(saved?.isActive).toBe(false);
+  });
+
+  it("puede reactivar una categoría inactiva", async () => {
+    const category = await CategoryModel.create({ name: "Ropa", isActive: false });
+    const res = await request(app)
+      .patch(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ isActive: true });
+    expect(res.status).toBe(200);
+    expect(res.body.data.isActive).toBe(true);
+  });
+
+  it("permite renombrar a su mismo nombre cambiando mayúsculas", async () => {
+    const category = await CategoryModel.create({ name: "ropa" });
+    const res = await request(app)
+      .patch(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ name: "Ropa" });
+    expect(res.status).toBe(200);
+    expect(res.body.data.name).toBe("Ropa");
+  });
+
+  it("devuelve 409 si el nuevo nombre lo usa otra categoría", async () => {
+    await CategoryModel.create({ name: "Ropa" });
+    const other = await CategoryModel.create({ name: "Calzado" });
+    const res = await request(app)
+      .patch(`${BASE}/${other._id}`)
+      .set(auth(adminToken))
+      .send({ name: "ropa" });
+    expect(res.status).toBe(409);
+    expect((await CategoryModel.findById(other._id))?.name).toBe("Calzado");
+  });
+
+  it("ignora campos que no corresponden (_id)", async () => {
+    const category = await CategoryModel.create({ name: "Ropa" });
+    const res = await request(app)
+      .patch(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ _id: new Types.ObjectId().toString(), description: "ok" });
+    expect(res.status).toBe(200);
+    expect(res.body.data._id).toBe(String(category._id));
+  });
+
+  it("devuelve 404 si no existe", async () => {
+    const res = await request(app)
+      .patch(`${BASE}/${new Types.ObjectId()}`)
+      .set(auth(adminToken))
+      .send({ name: "Ropa" });
+    expect(res.status).toBe(404);
+  });
+
+  it("devuelve 400 si el id no es válido", async () => {
+    const res = await request(app)
+      .patch(`${BASE}/abc`)
+      .set(auth(adminToken))
+      .send({ name: "Ropa" });
+    expect(res.status).toBe(400);
+  });
+
+  it("devuelve 400 si el body no trae ningún campo editable", async () => {
+    const category = await CategoryModel.create({ name: "Ropa" });
+    const empty = await request(app)
+      .patch(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({});
+    const unknown = await request(app)
+      .patch(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ foo: "bar" });
+    expect(empty.status).toBe(400);
+    expect(unknown.status).toBe(400);
+  });
+
+  it("devuelve 400 con datos inválidos y no modifica nada", async () => {
+    const category = await CategoryModel.create({ name: "Ropa" });
+    const res = await request(app)
+      .patch(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ name: "a", isActive: "no" });
+    expect(res.status).toBe(400);
+    expect((await CategoryModel.findById(category._id))?.name).toBe("Ropa");
+  });
+});
+
+describe("DELETE /api/categories/:id", () => {
+  it("elimina una categoría sin productos", async () => {
+    const category = await CategoryModel.create({ name: "Ropa" });
+    const res = await request(app)
+      .delete(`${BASE}/${category._id}`)
+      .set(auth(adminToken));
+    expect(res.status).toBe(200);
+    expect(await CategoryModel.findById(category._id)).toBeNull();
+  });
+
+  it("devuelve 404 si no existe", async () => {
+    const res = await request(app)
+      .delete(`${BASE}/${new Types.ObjectId()}`)
+      .set(auth(adminToken));
+    expect(res.status).toBe(404);
+  });
+
+  it("devuelve 400 si el id no es válido", async () => {
+    const res = await request(app).delete(`${BASE}/abc`).set(auth(adminToken));
+    expect(res.status).toBe(400);
+  });
+
+  it("devuelve 409 y NO elimina si la categoría tiene productos", async () => {
+    const category = await CategoryModel.create({ name: "Ropa" });
+    await createProductIn(category._id);
+    const res = await request(app)
+      .delete(`${BASE}/${category._id}`)
+      .set(auth(adminToken));
+    expect(res.status).toBe(409);
+    expect(res.body.message).toContain("isActive");
+    expect(await CategoryModel.findById(category._id)).not.toBeNull();
+  });
+
+  it("bloquea el borrado aunque los productos estén inactivos", async () => {
+    const category = await CategoryModel.create({ name: "Ropa" });
+    const product = await createProductIn(category._id);
+    await ProductModel.updateOne({ _id: product._id }, { active: false });
+    const res = await request(app)
+      .delete(`${BASE}/${category._id}`)
+      .set(auth(adminToken));
+    expect(res.status).toBe(409);
+  });
+
+  it("solo cuenta los productos de esa categoría", async () => {
+    const withProducts = await CategoryModel.create({ name: "Ropa" });
+    const empty = await CategoryModel.create({ name: "Vacía" });
+    await createProductIn(withProducts._id);
+    const res = await request(app)
+      .delete(`${BASE}/${empty._id}`)
+      .set(auth(adminToken));
+    expect(res.status).toBe(200);
+  });
+
+  it("alternativa al borrado: desactivar la categoría con productos funciona", async () => {
+    const category = await CategoryModel.create({ name: "Ropa" });
+    await createProductIn(category._id);
+    const res = await request(app)
+      .patch(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ isActive: false });
+    expect(res.status).toBe(200);
+    const list = await request(app).get(BASE);
+    expect(list.body.data).toEqual([]);
+  });
+
+  it("se puede eliminar una vez que se borraron sus productos", async () => {
+    const category = await CategoryModel.create({ name: "Ropa" });
+    await createProductIn(category._id);
+    await ProductModel.deleteMany({});
+    const res = await request(app)
+      .delete(`${BASE}/${category._id}`)
+      .set(auth(adminToken));
+    expect(res.status).toBe(200);
+  });
+});
