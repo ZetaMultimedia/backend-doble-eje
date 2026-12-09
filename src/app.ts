@@ -6,6 +6,8 @@ import { connectDB } from "./config/connectDb.js";
 import { authRouter } from "./routes/auth.router.js";
 import { orderRouter } from "./routes/order.router.js";
 import { productRouter } from "./routes/product.router.js";
+import { userRouter } from "./routes/user.router.js";
+import { errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
 const localFrontendUrl = "http://localhost:5173";
@@ -51,4 +53,6 @@ app.get("/health", (_req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api/products", productRouter);
 app.use("/order", orderRouter);
+app.use("/api/users", userRouter);
+app.use(errorHandler);
 export default app;

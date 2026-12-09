@@ -35,7 +35,12 @@ async function requireAuth(req: Request, res: Response, next: NextFunction) {
 		if (!user) {
 			return res.status(401).json({ message: "Usuario no encontrado" });
 		}
-		if (!user.active) {
+		const rawUser = user as { isActive?: boolean; active?: boolean };
+		const isActive =
+			rawUser.isActive === false || rawUser.active === false
+				? false
+				: (rawUser.isActive ?? rawUser.active ?? false);
+		if (!isActive) {
 			return res.status(401).json({ message: "Usuario inactivo" });
 		}
 

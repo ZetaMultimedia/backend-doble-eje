@@ -14,22 +14,25 @@ interface RegisterInput {
 
 interface UserLike {
 	_id: unknown;
-	name: string;
-	lastname: string;
+	firstName?: string;
+	lastName?: string;
+	name?: string;
+	lastname?: string;
 	email: string;
 	role?: USER_ROLE | null;
-	active: boolean;
+	isActive?: boolean;
+	active?: boolean;
 }
 
 // Never send passwordHash (or any other internal field) to the client.
 function toPublicUser(user: UserLike) {
 	return {
 		id: String(user._id),
-		name: user.name,
-		lastname: user.lastname,
+		name: user.firstName ?? user.name ?? "",
+		lastname: user.lastName ?? user.lastname ?? "",
 		email: user.email,
 		role: user.role ?? USER_ROLE.CLIENT,
-		active: user.active,
+		active: user.isActive ?? user.active ?? false,
 	};
 }
 
@@ -48,11 +51,11 @@ export const authUseCases = {
 		if (existing) throw new Error("EMAIL-IN-USE");
 
 		const user = await userServices.create({
-			name: input.name.trim(),
-			lastname: input.lastname.trim(),
+			firstName: input.name.trim(),
+			lastName: input.lastname.trim(),
 			email,
 			passwordHash: await hashPassword(input.password),
-			active: true,
+			isActive: true,
 			role: USER_ROLE.CLIENT,
 		});
 
@@ -67,8 +70,13 @@ export const authUseCases = {
 		const validPassword = user
 			? await bcrypt.compare(password, user.passwordHash)
 			: false;
+		const rawUser = user as { isActive?: boolean; active?: boolean } | null;
+		const isActive =
+			rawUser?.isActive === false || rawUser?.active === false
+				? false
+				: (rawUser?.isActive ?? rawUser?.active ?? false);
 		if (!user || !validPassword) throw new Error("INVALID-CREDENTIALS");
-		if (!user.active) throw new Error("USER-INACTIVE");
+		if (!isActive) throw new Error("USER-INACTIVE");
 
 		const publicUser = toPublicUser(user);
 		const session = signAccessToken({ id: publicUser.id, role: publicUser.role });
