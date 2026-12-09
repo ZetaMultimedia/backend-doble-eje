@@ -3,7 +3,7 @@ import { model, Schema } from "mongoose";
 interface Category {
 	name: string;
 	description: string;
-	active: boolean;
+	isActive: boolean;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -19,7 +19,7 @@ const categorySchema = new Schema<Category>(
 			type: String,
 			required: true,
 		},
-		active: {
+		isActive: {
 			type: Boolean,
 			required: true,
 		},
