@@ -20,11 +20,11 @@ async function seedMasterAdmin() {
 	if (existing) return;
 
 	await userServices.create({
-		name: "Master",
-		lastname: "Admin",
+		firstName: "Master",
+		lastName: "Admin",
 		email,
 		passwordHash: await hashPassword(password),
-		active: true,
+		isActive: true,
 		role: USER_ROLE.MASTER_ADMIN,
 	});
 	console.log(`Master Admin creado (${email})`);
