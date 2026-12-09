@@ -1,7 +1,8 @@
-import { isValidObjectId } from "mongoose";
-import { OrderItem } from "../models/order.model.js";
+import { isValidObjectId, Types } from "mongoose";
+import { ORDER_STATUS, OrderItem } from "../models/order.model.js";
 import { USER_ROLE } from "../models/user.model.js";
 import { orderServices } from "../services/order.service.js";
+import { productServices } from "../services/product.service.js";
 
 interface newOrderItem {
 	product_id: string;
@@ -9,6 +10,39 @@ interface newOrderItem {
 }
 
 export const orderUseCases = {
+	create: async (userId: string, requestedItems: newOrderItem[]) => {
+		const items: OrderItem[] = [];
+		let currency;
+
+		for (const requestedItem of requestedItems) {
+			const product = await productServices.findById(requestedItem.product_id);
+			if (!product || !product.active) throw new Error("PRODUCT-NOT-AVAILABLE");
+			if (requestedItem.quantity > product.stock) {
+				throw new Error("INSUFFICIENT-STOCK");
+			}
+			if (currency && currency !== product.currency) {
+				throw new Error("MIXED-CURRENCIES");
+			}
+			currency = product.currency;
+
+			items.push({
+				product_id: new Types.ObjectId(requestedItem.product_id),
+				name: product.name,
+				unit_price: product.price,
+				quantity: requestedItem.quantity,
+				subtotal: product.price * requestedItem.quantity,
+			});
+		}
+
+		const total = items.reduce((sum, item) => sum + item.subtotal, 0);
+		return await orderServices.create({
+			user_id: new Types.ObjectId(userId),
+			items,
+			total,
+			currency: currency!,
+			status: ORDER_STATUS.PENDING,
+		});
+	},
 	listMine: async (userId: string) => {
 		return await orderServices.listByUser(userId);
 	},

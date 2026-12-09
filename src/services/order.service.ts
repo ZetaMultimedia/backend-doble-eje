@@ -1,8 +1,10 @@
 import { HydratedDocument, Query, QueryFilter, Types } from "mongoose";
 import { Order, ORDER_STATUS, OrderModel } from "../models/order.model.js";
 
+type NewOrder = Omit<Order, "cash_payment" | "createdAt" | "updatedAt">;
+
 export const orderServices = {
-	create: async (order: Order) => {
+	create: async (order: NewOrder) => {
 		return await OrderModel.create(order);
 	},
 	listByUser: async (userId: string) => {
