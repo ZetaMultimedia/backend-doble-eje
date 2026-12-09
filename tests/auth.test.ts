@@ -257,9 +257,11 @@ describe("seedMasterAdmin", () => {
 		await seedMasterAdmin();
 		expect(store.users).toHaveLength(1);
 		expect(store.users[0]).toMatchObject({
+			firstName: "Master",
+			lastName: "Admin",
 			email: "master@dobleeje.com",
 			role: USER_ROLE.MASTER_ADMIN,
-			active: true,
+			isActive: true,
 		});
 		const originalHash = store.users[0]!.passwordHash;
 

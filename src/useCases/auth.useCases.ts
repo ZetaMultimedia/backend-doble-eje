@@ -58,6 +58,8 @@ export const authUseCases = {
 			isActive: true,
 			role: USER_ROLE.CLIENT,
 		});
+		// create() reads the user back from the database; it should always exist.
+		if (!user) throw new Error("USER-NOT-CREATED");
 
 		const publicUser = toPublicUser(user);
 		const session = signAccessToken({ id: publicUser.id, role: publicUser.role });
