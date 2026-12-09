@@ -73,7 +73,7 @@ describe("POST /api/users", () => {
 	it("crea un usuario como master admin y no devuelve passwordHash", async () => {
 		mockAuth();
 		// findByEmail -> null, create -> doc, findById(select) -> safe user
-		userFindOneMock.mockReturnValue({ select: vi.fn().mockResolvedValue(null) });
+		userFindOneMock.mockResolvedValue(null);
 		userCreateMock.mockResolvedValue({ _id: newId });
 		userFindByIdMock
 			.mockReturnValueOnce({

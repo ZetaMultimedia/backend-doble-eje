@@ -74,7 +74,7 @@ describe("PATCH /api/users/:id", () => {
 				isActive: true,
 			}),
 		}); // current
-		userFindOneMock.mockReturnValue({ select: vi.fn().mockResolvedValue(null) });
+		userFindOneMock.mockResolvedValue(null);
 		userFindByIdAndUpdateMock.mockReturnValue({
 			select: vi.fn().mockResolvedValue({
 				_id: targetId,

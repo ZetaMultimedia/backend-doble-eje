@@ -1,0 +1,92 @@
+import bcrypt from "bcryptjs";
+import { USER_ROLE } from "../models/user.model.js";
+import { userServices } from "../services/user.service.js";
+import { signAccessToken } from "../utils/token.js";
+
+const SALT_ROUNDS = 12;
+
+interface RegisterInput {
+	name: string;
+	lastname: string;
+	email: string;
+	password: string;
+}
+
+interface UserLike {
+	_id: unknown;
+	firstName?: string;
+	lastName?: string;
+	name?: string;
+	lastname?: string;
+	email: string;
+	role?: USER_ROLE | null;
+	isActive?: boolean;
+	active?: boolean;
+}
+
+// Never send passwordHash (or any other internal field) to the client.
+function toPublicUser(user: UserLike) {
+	return {
+		id: String(user._id),
+		name: user.firstName ?? user.name ?? "",
+		lastname: user.lastName ?? user.lastname ?? "",
+		email: user.email,
+		role: user.role ?? USER_ROLE.CLIENT,
+		active: user.isActive ?? user.active ?? false,
+	};
+}
+
+function normalizeEmail(email: string) {
+	return email.trim().toLowerCase();
+}
+
+function hashPassword(password: string) {
+	return bcrypt.hash(password, SALT_ROUNDS);
+}
+
+export const authUseCases = {
+	register: async (input: RegisterInput) => {
+		const email = normalizeEmail(input.email);
+		const existing = await userServices.findByEmail(email);
+		if (existing) throw new Error("EMAIL-IN-USE");
+
+		const user = await userServices.create({
+			firstName: input.name.trim(),
+			lastName: input.lastname.trim(),
+			email,
+			passwordHash: await hashPassword(input.password),
+			isActive: true,
+			role: USER_ROLE.CLIENT,
+		});
+
+		const publicUser = toPublicUser(user);
+		const session = signAccessToken({ id: publicUser.id, role: publicUser.role });
+		return { user: publicUser, ...session };
+	},
+	login: async (rawEmail: string, password: string) => {
+		const user = await userServices.findByEmail(normalizeEmail(rawEmail));
+		// Same error for unknown email and wrong password, so the API does not
+		// reveal which emails are registered.
+		const validPassword = user
+			? await bcrypt.compare(password, user.passwordHash)
+			: false;
+		const rawUser = user as { isActive?: boolean; active?: boolean } | null;
+		const isActive =
+			rawUser?.isActive === false || rawUser?.active === false
+				? false
+				: (rawUser?.isActive ?? rawUser?.active ?? false);
+		if (!user || !validPassword) throw new Error("INVALID-CREDENTIALS");
+		if (!isActive) throw new Error("USER-INACTIVE");
+
+		const publicUser = toPublicUser(user);
+		const session = signAccessToken({ id: publicUser.id, role: publicUser.role });
+		return { user: publicUser, ...session };
+	},
+	me: async (id: string) => {
+		const user = await userServices.findById(id);
+		if (!user) throw new Error("USER-NOT-FOUND");
+		return toPublicUser(user);
+	},
+};
+
+export { hashPassword, normalizeEmail, toPublicUser };

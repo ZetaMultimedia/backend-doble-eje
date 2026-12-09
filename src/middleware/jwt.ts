@@ -11,7 +11,7 @@ async function verifyToken(req: Request, res: Response, next: NextFunction) {
 		});
 	}
 
-	const jwtSecret = process.env.JWT_KEY;
+	const jwtSecret = process.env.JWT_SECRET ?? process.env.JWT_KEY;
 	if (!jwtSecret) {
 		return res.status(500).json({
 			message: "El servidor no tiene configurada autenticación",
