@@ -17,11 +17,13 @@ const categorySchema = new Schema<Category>(
 		},
 		description: {
 			type: String,
-			required: true,
+			required: false,
+			default: "",
 		},
 		isActive: {
 			type: Boolean,
 			required: true,
+			default: true,
 		},
 	},
 	{ timestamps: true },

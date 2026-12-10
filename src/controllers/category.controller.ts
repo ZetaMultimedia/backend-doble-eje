@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
-import { USER_ROLE } from "../models/user.model";
-import { categoryUseCases } from "../useCases/category.useCases";
-import { sendError, sendSuccess } from "../utils/apiResponse";
+import { USER_ROLE } from "../models/user.model.js";
+import { categoryUseCases } from "../useCases/category.useCases.js";
+import { sendError, sendSuccess } from "../utils/apiResponse.js";
 
 const isAdmin = (req: Request) => req.user?.role === USER_ROLE.ADMIN;
 

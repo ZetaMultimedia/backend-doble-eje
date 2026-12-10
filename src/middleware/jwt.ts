@@ -2,6 +2,18 @@ import { NextFunction, Response, Request } from "express";
 import { USER_ROLE, UserModel } from "../models/user.model.js";
 import jwt from "jsonwebtoken";
 
+declare global {
+	namespace Express {
+		interface Request {
+			user?: {
+				id: string;
+				email: string;
+				role: USER_ROLE;
+			};
+		}
+	}
+}
+
 async function verifyToken(req: Request, res: Response, next: NextFunction) {
 	const authorization = req.headers.authorization;
 	if (!authorization?.startsWith("Bearer ")) {

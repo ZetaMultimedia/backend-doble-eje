@@ -4,7 +4,7 @@ interface Cupon {
 	name: string;
 	description?: string;
 	value: number;
-	uses: number;
+	uses: number | false;
 	expiration: Date;
 	active: boolean;
 	createdAt: Date;
@@ -17,7 +17,7 @@ const cuponSchema = new Schema<Cupon>(
 		description: { type: String, required: false },
 		value: { type: Number, required: true, max: 100, min: 5 },
 		uses: {
-			type: Number,
+			type: Schema.Types.Mixed,
 			required: false,
 			default: 1,
 		},

@@ -1,5 +1,5 @@
-import { Category } from "../models/category.model";
-import { categoriesServices, CategoryChanges } from "../services/category.service";
+import { Category } from "../models/category.model.js";
+import { categoriesServices, CategoryChanges } from "../services/category.service.js";
 
 
 function isDuplicateKeyError(error: unknown) {

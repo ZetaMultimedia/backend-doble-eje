@@ -1,6 +1,6 @@
-import { Category, CategoryModel } from "../models/category.model";
+import { Category, CategoryModel } from "../models/category.model.js";
 import { Types } from "mongoose";
-import { ProductModel } from "../models/product.model";
+import { ProductModel } from "../models/product.model.js";
 
 const NAME_COLLATION = { locale: "es", strength: 1 } as const;
 

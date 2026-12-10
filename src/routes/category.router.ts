@@ -1,14 +1,14 @@
 import { Router } from "express";
-import { categoryControllers } from "../controllers/category.controller";
+import { categoryControllers } from "../controllers/category.controller.js";
 import {categoryIdValidator,
   createCategoryValidator,
   listCategoriesValidator,
   optionalAuth,
   updateCategoryValidator,
-} from "../middleware/category.middleware";
-import { validator } from "../middleware/validator";
-import { authorizeRoles, verifyToken } from "../middleware/jwt";
-import { USER_ROLE } from "../models/user.model";
+} from "../middleware/category.middleware.js";
+import { validator } from "../middleware/validator.js";
+import { authorizeRoles, verifyToken } from "../middleware/jwt.js";
+import { USER_ROLE } from "../models/user.model.js";
 
 const categoryRouter = Router();
 

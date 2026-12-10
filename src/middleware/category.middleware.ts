@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { body, param, query } from "express-validator";
-import { verifyToken } from "./jwt";
+import { verifyToken } from "./jwt.js";
 
 const NAME_MIN = 2;
 const NAME_MAX = 50;

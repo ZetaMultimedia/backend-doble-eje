@@ -1,6 +1,7 @@
 import cors from "cors";
 import express, { NextFunction, Request, Response } from "express";
 import { connectDB } from "./config/connectDb.js";
+import { categoryRouter } from "./routes/category.router.js";
 import { orderRouter } from "./routes/order.router.js";
 
 const app = express();
@@ -39,4 +40,5 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/order", orderRouter);
+app.use("/api/categories", categoryRouter);
 export default app;
