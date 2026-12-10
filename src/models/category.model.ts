@@ -3,7 +3,7 @@ import { model, Schema } from "mongoose";
 interface Category {
 	name: string;
 	description: string;
-	active: boolean;
+	isActive: boolean;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -17,14 +17,24 @@ const categorySchema = new Schema<Category>(
 		},
 		description: {
 			type: String,
-			required: true,
+			required: false,
+			default: "",
 		},
-		active: {
+		isActive: {
 			type: Boolean,
 			required: true,
+			default: true,
 		},
 	},
 	{ timestamps: true },
+);
+categorySchema.index(
+{ name: 1 },
+{
+    unique: true,
+    name: "category_name_unique_ci",
+    collation: { locale: "es", strength: 1 },
+},
 );
 
 const CategoryModel = model<Category>("Category", categorySchema, "Categories");
