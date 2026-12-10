@@ -1,4 +1,6 @@
 import { NextFunction, Request, Response } from "express";
+import { MulterError } from "multer";
+import { MAX_IMAGE_SIZE_MB } from "../config/cloudinary.js";
 
 type ErrorBody = { status: number; message: string };
 
@@ -35,6 +37,28 @@ const ERROR_MAP: Record<string, ErrorBody> = {
 		status: 400,
 		message: "No se puede asignar el rol Master Admin",
 	},
+	"PRODUCT-NOT-FOUND": { status: 404, message: "Producto no encontrado" },
+	"INVALID-IMAGE-FORMAT": {
+		status: 400,
+		message: "Formato no permitido. Solo se aceptan imágenes JPG, PNG o WebP",
+	},
+	"IMAGE-REQUIRED": { status: 400, message: "Tenés que enviar una imagen" },
+	"IMAGE-LIMIT-REACHED": {
+		status: 400,
+		message: "Un producto no puede tener más de 10 imágenes",
+	},
+	"IMAGE-NOT-FOUND": {
+		status: 404,
+		message: "La imagen no existe en este producto",
+	},
+	"IMAGE-UPLOAD-FAILED": {
+		status: 502,
+		message: "No se pudo subir la imagen. Intentá de nuevo",
+	},
+	"IMAGE-DELETE-FAILED": {
+		status: 502,
+		message: "No se pudo eliminar la imagen. Intentá de nuevo",
+	},
 };
 
 function isMongoDuplicateError(error: unknown): boolean {
@@ -45,6 +69,17 @@ function isMongoDuplicateError(error: unknown): boolean {
 		(error as { code?: unknown }).code === 11000
 	);
 }
+function multerMessage(error: MulterError) {
+	switch (error.code) {
+		case "LIMIT_FILE_SIZE":
+			return `La imagen supera el tamaño máximo de ${MAX_IMAGE_SIZE_MB} MB`;
+		case "LIMIT_FILE_COUNT":
+		case "LIMIT_UNEXPECTED_FILE":
+			return 'Demasiados archivos o campo incorrecto (usá "images" o "image")';
+		default:
+			return "No se pudo procesar el archivo";
+	}
+}
 
 export function errorHandler(
 	err: unknown,
@@ -52,6 +87,9 @@ export function errorHandler(
 	res: Response,
 	_next: NextFunction,
 ) {
+	if (err instanceof MulterError) {
+		return res.status(400).json({ message: multerMessage(err) });
+	}
 	if (err instanceof Error) {
 		const mapped = ERROR_MAP[err.message];
 		if (mapped) {
