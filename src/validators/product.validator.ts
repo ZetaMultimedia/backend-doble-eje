@@ -30,7 +30,6 @@ const listProductsQuery = [
 		.withMessage("sort debe ser newest, price_asc, price_desc o name"),
 ];
 
-// The same rules for create (required) and update (optional).
 function productFields(optional: boolean) {
 	const field = (name: string) =>
 		optional ? body(name).optional() : body(name);
@@ -81,8 +80,6 @@ function productFields(optional: boolean) {
 const createProductBody = productFields(false);
 const updateProductBody = productFields(true);
 
-// Keeps only the fields declared in the validators, so the client cannot set
-// createdBy_id, _id, timestamps or any other field.
 function keepValidatedBody(req: Request, res: Response, next: NextFunction) {
 	req.body = matchedData(req, { locations: ["body"], includeOptionals: false });
 	if (req.method === "PATCH" && Object.keys(req.body).length === 0) {
@@ -90,6 +87,14 @@ function keepValidatedBody(req: Request, res: Response, next: NextFunction) {
 	}
 	next();
 }
+const imagePublicIdQuery = [
+	query("public_id")
+		.isString()
+		.trim()
+		.notEmpty()
+		.isLength({ max: 255 })
+		.withMessage("public_id es obligatorio"),
+];
 
 export {
 	createProductBody,
@@ -97,4 +102,5 @@ export {
 	listProductsQuery,
 	productIdParam,
 	updateProductBody,
+	imagePublicIdQuery,
 };

@@ -12,12 +12,14 @@ import {
 	listProductsQuery,
 	productIdParam,
 	updateProductBody,
+	imagePublicIdQuery,
 } from "../validators/product.validator.js";
+import { productImageControllers } from "../controllers/productImage.controller.js";
+import { uploadImages, uploadSingleImage } from "../middleware/upload.middleware.js";
 
 const productRouter = Router();
 const adminOnly = [requireAuth, requireRoles(...ADMIN_ROLES)];
 
-// Public
 productRouter.get(
 	"/",
 	listProductsQuery,
@@ -31,7 +33,6 @@ productRouter.get(
 	productControllers.getById,
 );
 
-// Admin and Master Admin
 productRouter.post(
 	"/",
 	adminOnly,
@@ -55,6 +56,31 @@ productRouter.delete(
 	productIdParam,
 	handleValidation,
 	productControllers.remove,
+);
+productRouter.post(
+	"/:id/images",
+	adminOnly,
+	productIdParam,
+	handleValidation,
+	uploadImages,
+	productImageControllers.add,
+);
+productRouter.put(
+	"/:id/images",
+	adminOnly,
+	productIdParam,
+	imagePublicIdQuery,
+	handleValidation,
+	uploadSingleImage,
+	productImageControllers.replace,
+);
+productRouter.delete(
+	"/:id/images",
+	adminOnly,
+	productIdParam,
+	imagePublicIdQuery,
+	handleValidation,
+	productImageControllers.remove,
 );
 
 export { productRouter };
