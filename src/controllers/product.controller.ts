@@ -11,6 +11,11 @@ function handleError(res: Response, error: unknown, context: string) {
 	if (code === "PRODUCT-NOT-FOUND") {
 		return res.status(404).json({ message: "Producto no encontrado" });
 	}
+	if (code === "IMAGE-DELETE-FAILED") {
+		return res
+			.status(502)
+			.json({ message: "No se pudo eliminar la imagen. Intentá de nuevo" });
+	}
 	if (code === "CATEGORY-NOT-FOUND") {
 		return res
 			.status(400)

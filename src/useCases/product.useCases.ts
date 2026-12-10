@@ -4,6 +4,7 @@ import {
 	productServices,
 	ProductChanges,
 } from "../services/product.service.js";
+import { imageServices } from "../services/image.service.js";
 
 const SORTS: Record<string, Record<string, SortOrder>> = {
 	newest: { createdAt: -1 },
@@ -42,7 +43,6 @@ async function assertCategory(categoryId: string) {
 }
 
 export const productUseCases = {
-	// Public catalog: only active products.
 	list: async ({ page, limit, category, search, sort }: ListQuery) => {
 		const filter: Record<string, unknown> = { active: true };
 		if (category) filter.category_id = category;
@@ -94,10 +94,14 @@ export const productUseCases = {
 		if (!product) throw new Error("PRODUCT-NOT-FOUND");
 		return product;
 	},
-	// Soft delete: old orders keep referencing the product.
+	
 	remove: async (id: string) => {
 		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
-		const product = await productServices.deactivate(id);
+		const product = await productServices.findById(id);
 		if (!product) throw new Error("PRODUCT-NOT-FOUND");
+		await Promise.all(
+			product.images.map((image) => imageServices.remove(image.public_id)),
+		);
+		await productServices.deactivate(id);
 	},
 };
