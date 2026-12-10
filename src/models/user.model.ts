@@ -1,39 +1,39 @@
 import { model, Schema } from "mongoose";
 
 enum USER_ROLE {
+	MASTER_ADMIN = "MASTER_ADMIN",
 	ADMIN = "ADMIN",
 	CLIENT = "CLIENT",
 }
 
 interface User {
-	name: string;
-	lastname: string;
+	firstName: string;
+	lastName: string;
 	email: string;
 	passwordHash: string;
-	active: boolean;
 	role: USER_ROLE;
+	isActive: boolean;
 	createdAt: Date;
 	updatedAt: Date;
 }
 const userSchema = new Schema<User>(
 	{
-		name: {
+		firstName: {
 			type: String,
 			required: true,
+			trim: true,
 		},
-		lastname: {
+		lastName: {
 			type: String,
 			required: true,
-		},
-		active: {
-			type: Boolean,
-			required: true,
-			default: false,
+			trim: true,
 		},
 		email: {
 			type: String,
 			required: true,
 			unique: true,
+			trim: true,
+			lowercase: true,
 		},
 		passwordHash: {
 			type: String,
@@ -44,6 +44,11 @@ const userSchema = new Schema<User>(
 			enum: Object.values(USER_ROLE),
 			required: true,
 			default: USER_ROLE.CLIENT,
+		},
+		isActive: {
+			type: Boolean,
+			required: true,
+			default: true,
 		},
 	},
 	{ timestamps: true },

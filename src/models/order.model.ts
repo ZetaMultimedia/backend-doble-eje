@@ -13,7 +13,7 @@ interface OrderItem {
 	unit_price: number;
 	quantity: number;
 	subtotal: number;
-	promo: string;
+	promo?: string;
 }
 
 interface Order {
@@ -21,7 +21,7 @@ interface Order {
 	items: OrderItem[];
 	total: number;
 	currency: CURRENCY;
-	coupon: string;
+	coupon?: string;
 	status: ORDER_STATUS;
 	cash_payment: boolean;
 	mercadopago_preference_id?: string;

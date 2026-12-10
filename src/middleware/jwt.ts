@@ -1,4 +1,5 @@
 import { NextFunction, Response, Request } from "express";
+import { isValidObjectId } from "mongoose";
 import { USER_ROLE, UserModel } from "../models/user.model.js";
 import jwt from "jsonwebtoken";
 
@@ -22,7 +23,7 @@ async function verifyToken(req: Request, res: Response, next: NextFunction) {
 		});
 	}
 
-	const jwtSecret = process.env.JWT_KEY;
+	const jwtSecret = process.env.JWT_SECRET ?? process.env.JWT_KEY;
 	if (!jwtSecret) {
 		return res.status(500).json({
 			message: "El servidor no tiene configurada autenticación",
@@ -30,17 +31,23 @@ async function verifyToken(req: Request, res: Response, next: NextFunction) {
 	}
 
 	try {
-		const payload = jwt.verify(authorization.slice(7), jwtSecret);
-		if (typeof payload === "string" || !payload.id) {
+		const payload = jwt.verify(authorization.slice(7), jwtSecret, {
+			algorithms: ["HS256"],
+		});
+		if (
+			typeof payload === "string" ||
+			typeof payload.id !== "string" ||
+			!isValidObjectId(payload.id)
+		) {
 			return res.status(401).json({ message: "Token inválido" });
 		}
 		const user = await UserModel.findById(payload.id).select(
-			"email role active",
+			"email role isActive",
 		);
 		if (!user) {
 			return res.status(401).json({ message: "Usuario no encontrado" });
 		}
-		if (!user.active) {
+		if (!user.isActive) {
 			return res.status(401).json({ message: "Usuario inactivo" });
 		}
 
@@ -51,7 +58,7 @@ async function verifyToken(req: Request, res: Response, next: NextFunction) {
 		};
 		next();
 	} catch {
-		return res.status(401).json({ messate: "Token inválido" });
+		return res.status(401).json({ message: "Token inválido" });
 	}
 }
 
