@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
-import { USER_ROLE } from "../models/user.model.js";
+import { ADMIN_ROLES } from "../middleware/auth.middleware.js";
 import { categoryUseCases } from "../useCases/category.useCases.js";
 import { sendError, sendSuccess } from "../utils/apiResponse.js";
 
-const isAdmin = (req: Request) => req.user?.role === USER_ROLE.ADMIN;
+const isAdmin = (req: Request) => Boolean(req.user && ADMIN_ROLES.includes(req.user.role));
 
 function pickCategoryFields(body: Record<string, unknown>) {
   const fields: Record<string, unknown> = {};

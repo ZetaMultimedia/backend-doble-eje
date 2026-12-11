@@ -1,0 +1,120 @@
+import request from "supertest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Categories, orders and users must accept the browser session (HttpOnly
+// cookie), not only a Bearer header. The data layer is mocked: these tests
+// only check authentication and roles on each router.
+interface StoredUser {
+	_id: string;
+	email: string;
+	role: string;
+	isActive: boolean;
+}
+
+const store = vi.hoisted(() => ({ users: [] as StoredUser[], nextId: 1 }));
+
+vi.mock("../src/config/connectDb.js", () => ({
+	connectDB: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("../src/services/user.service.js", () => ({
+	userServices: {
+		findById: async (id: string) => store.users.find((user) => user._id === id) ?? null,
+		findByEmail: async () => null,
+		create: async () => null,
+		list: async () => ({ users: [], total: 0 }),
+	},
+}));
+
+vi.mock("../src/useCases/category.useCases.js", () => ({
+	categoryUseCases: {
+		list: vi.fn(async (includeInactive: boolean) => [{ name: "Eléctricas", includeInactive }]),
+		create: vi.fn(async (data: { name: string }) => ({ _id: "c1", ...data, isActive: true })),
+	},
+}));
+
+vi.mock("../src/useCases/order.useCases.js", () => ({
+	orderUseCases: {
+		listMine: vi.fn(async (userId: string) => [{ _id: "o1", user_id: userId }]),
+		list: vi.fn(async () => [{ _id: "o1" }, { _id: "o2" }]),
+	},
+}));
+
+process.env.JWT_SECRET = "test-secret";
+process.env.JWT_EXPIRES_IN = "1h";
+
+const { default: app } = await import("../src/app.js");
+const { USER_ROLE } = await import("../src/models/user.model.js");
+const { signAccessToken } = await import("../src/utils/token.js");
+
+function cookieFor(role: (typeof USER_ROLE)[keyof typeof USER_ROLE]) {
+	const id = String(store.nextId++).padStart(24, "a");
+	store.users.push({ _id: id, email: `${role}@test.com`, role, isActive: true });
+	return `access_token=${signAccessToken({ id, role }).token}`;
+}
+
+beforeEach(() => {
+	store.users.length = 0;
+	store.nextId = 1;
+});
+
+describe("/api/categories with the cookie session", () => {
+	it("lets Admin and Master Admin create, rejects clients and anonymous users", async () => {
+		const body = { name: "Manuales" };
+
+		expect((await request(app).post("/api/categories").send(body)).status).toBe(401);
+		expect(
+			(await request(app).post("/api/categories").set("Cookie", cookieFor(USER_ROLE.CLIENT)).send(body))
+				.status,
+		).toBe(403);
+		expect(
+			(await request(app).post("/api/categories").set("Cookie", cookieFor(USER_ROLE.ADMIN)).send(body))
+				.status,
+		).toBe(201);
+		expect(
+			(
+				await request(app)
+					.post("/api/categories")
+					.set("Cookie", cookieFor(USER_ROLE.MASTER_ADMIN))
+					.send(body)
+			).status,
+		).toBe(201);
+	});
+
+	it("is public to read, and shows inactive ones only to admins", async () => {
+		const anonymous = await request(app).get("/api/categories?includeInactive=true");
+		expect(anonymous.status).toBe(200);
+		expect(anonymous.body.data[0].includeInactive).toBe(false);
+
+		const asMaster = await request(app)
+			.get("/api/categories?includeInactive=true")
+			.set("Cookie", cookieFor(USER_ROLE.MASTER_ADMIN));
+		expect(asMaster.body.data[0].includeInactive).toBe(true);
+	});
+});
+
+describe("/order with the cookie session", () => {
+	it("lists my orders with the cookie and all orders for Admin and Master Admin", async () => {
+		expect((await request(app).get("/order/me")).status).toBe(401);
+		expect((await request(app).get("/order/me").set("Cookie", cookieFor(USER_ROLE.CLIENT))).status).toBe(
+			200,
+		);
+		expect((await request(app).get("/order").set("Cookie", cookieFor(USER_ROLE.CLIENT))).status).toBe(403);
+		expect((await request(app).get("/order").set("Cookie", cookieFor(USER_ROLE.ADMIN))).status).toBe(200);
+		expect(
+			(await request(app).get("/order").set("Cookie", cookieFor(USER_ROLE.MASTER_ADMIN))).status,
+		).toBe(200);
+	});
+});
+
+describe("/api/users with the cookie session", () => {
+	it("is only for the Master Admin", async () => {
+		expect((await request(app).get("/api/users")).status).toBe(401);
+		expect((await request(app).get("/api/users").set("Cookie", cookieFor(USER_ROLE.ADMIN))).status).toBe(
+			403,
+		);
+		expect(
+			(await request(app).get("/api/users").set("Cookie", cookieFor(USER_ROLE.MASTER_ADMIN))).status,
+		).toBe(200);
+	});
+});

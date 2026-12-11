@@ -5,7 +5,8 @@ const AUTH_COOKIE_NAME = "access_token";
 type SameSite = "lax" | "strict" | "none";
 
 function getJwtSecret(): string {
-	const secret = process.env.JWT_SECRET;
+	// JWT_KEY is the legacy name, still used by older tests and .env files.
+	const secret = process.env.JWT_SECRET ?? process.env.JWT_KEY;
 	if (!secret) throw new Error("JWT_SECRET no está configurada");
 	return secret;
 }

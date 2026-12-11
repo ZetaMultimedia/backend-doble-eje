@@ -57,6 +57,13 @@ async function requireAuth(req: Request, res: Response, next: NextFunction) {
 	}
 }
 
+// Public routes that show more to admins (e.g. inactive categories): with a
+// session it behaves like requireAuth, without one it lets the request through.
+function optionalAuth(req: Request, res: Response, next: NextFunction) {
+	if (!readToken(req)) return next();
+	return requireAuth(req, res, next);
+}
+
 function requireRoles(...allowedRoles: USER_ROLE[]) {
 	return (req: Request, res: Response, next: NextFunction) => {
 		if (!req.user) {
@@ -71,4 +78,4 @@ function requireRoles(...allowedRoles: USER_ROLE[]) {
 	};
 }
 
-export { ADMIN_ROLES, requireAuth, requireRoles };
+export { ADMIN_ROLES, optionalAuth, requireAuth, requireRoles };

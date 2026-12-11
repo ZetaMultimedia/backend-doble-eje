@@ -147,7 +147,7 @@ describe("GET /api/users", () => {
 		const res = await request(app).get("/api/users");
 
 		expect(res.status).toBe(401);
-		expect(res.body.message).toMatch(/token/i);
+		expect(res.body.message).toMatch(/sesi[oó]n/i);
 		expect(userFindMock).not.toHaveBeenCalled();
 	});
 

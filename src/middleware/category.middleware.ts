@@ -1,17 +1,10 @@
-import { NextFunction, Request, Response } from "express";
 import { body, param, query } from "express-validator";
-import { verifyToken } from "./jwt.js";
 
 const NAME_MIN = 2;
 const NAME_MAX = 50;
 const DESCRIPTION_MAX = 255;
 const ALLOWED_FIELDS = ["name", "description", "isActive"];
 
-
-function optionalAuth(req: Request, res: Response, next: NextFunction) {
-  if (!req.headers.authorization) return next();
-  return verifyToken(req, res, next);
-}
 
 const categoryIdValidator = param("id")
   .isMongoId()
@@ -86,6 +79,5 @@ export {
   categoryIdValidator,
   createCategoryValidator,
   listCategoriesValidator,
-  optionalAuth,
   updateCategoryValidator,
 };

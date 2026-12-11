@@ -1,17 +1,16 @@
 import { Router } from "express";
-import { authorizeRoles, verifyToken } from "../middleware/jwt.js";
+import { ADMIN_ROLES, requireAuth, requireRoles } from "../middleware/auth.middleware.js";
 import { validateOrder } from "../middleware/order.middleware.js";
 import { orderControllers } from "../controllers/oder.controller.js";
-import { USER_ROLE } from "../models/user.model.js";
 
 const orderRouter = Router();
 
-orderRouter.use(verifyToken);
+orderRouter.use(requireAuth);
 orderRouter.post("/", validateOrder, orderControllers.create);
 orderRouter.get("/me", orderControllers.listMine);
 orderRouter.get(
   "/",
-  authorizeRoles(USER_ROLE.ADMIN),
+  requireRoles(...ADMIN_ROLES),
   orderControllers.list,
 );
 orderRouter.get("/:id", orderControllers.getById);

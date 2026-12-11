@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import mongoose, { Types } from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { USER_ROLE } from "../src/models/user.model.js";
 
 type App = Parameters<typeof request>[0];
 let app: App;
@@ -74,20 +75,20 @@ beforeEach(async () => {
     UserModel.deleteMany({}),
   ]);
   const admin = await UserModel.create({
-    name: "Ada",
-    lastname: "Admin",
+    firstName: "Ada",
+    lastName: "Admin",
     email: "admin@test.com",
     passwordHash: "hash",
-    role: "ADMIN",
-    active: true,
+    role: USER_ROLE.ADMIN,
+    isActive: true,
   });
   const client = await UserModel.create({
-    name: "Carlos",
-    lastname: "Cliente",
+    firstName: "Carlos",
+    lastName: "Cliente",
     email: "client@test.com",
     passwordHash: "hash",
-    role: "CLIENT",
-    active: true,
+    role: USER_ROLE.CLIENT,
+    isActive: true,
   });
   adminId = admin._id;
   adminToken = signToken(admin._id);

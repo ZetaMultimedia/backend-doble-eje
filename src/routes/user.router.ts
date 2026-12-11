@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { authorizeRoles, verifyToken } from "../middleware/jwt.js";
+import { requireAuth, requireRoles } from "../middleware/auth.middleware.js";
 import { validateRequest } from "../middleware/validateRequest.js";
 import {
 	createUserValidation,
@@ -12,7 +12,7 @@ import { USER_ROLE } from "../models/user.model.js";
 
 const userRouter = Router();
 
-userRouter.use(verifyToken, authorizeRoles(USER_ROLE.MASTER_ADMIN));
+userRouter.use(requireAuth, requireRoles(USER_ROLE.MASTER_ADMIN));
 
 userRouter.get("/", listUsersValidation, validateRequest, userControllers.list);
 userRouter.get(
