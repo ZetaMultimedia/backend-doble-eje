@@ -2,12 +2,14 @@ import { Router } from "express";
 import { productControllers } from "../controllers/product.controller.js";
 import {
 	ADMIN_ROLES,
+	optionalAuth,
 	requireAuth,
 	requireRoles,
 } from "../middleware/auth.middleware.js";
 import { handleValidation } from "../validators/auth.validator.js";
 import {
 	createProductBody,
+	includeInactiveQuery,
 	keepValidatedBody,
 	listProductsQuery,
 	productIdParam,
@@ -17,16 +19,20 @@ import {
 const productRouter = Router();
 const adminOnly = [requireAuth, requireRoles(...ADMIN_ROLES)];
 
-// Public
+// Public. With an Admin or Master Admin session, ?includeInactive=true also
+// returns inactive products (for the admin panel).
 productRouter.get(
 	"/",
+	optionalAuth,
 	listProductsQuery,
 	handleValidation,
 	productControllers.list,
 );
 productRouter.get(
 	"/:id",
+	optionalAuth,
 	productIdParam,
+	includeInactiveQuery,
 	handleValidation,
 	productControllers.getById,
 );

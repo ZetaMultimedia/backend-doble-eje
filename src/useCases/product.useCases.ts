@@ -18,6 +18,7 @@ interface ListQuery {
 	category?: string;
 	search?: string;
 	sort?: string;
+	includeInactive?: boolean;
 }
 
 interface ProductInput {
@@ -42,9 +43,10 @@ async function assertCategory(categoryId: string) {
 }
 
 export const productUseCases = {
-	// Public catalog: only active products.
-	list: async ({ page, limit, category, search, sort }: ListQuery) => {
-		const filter: Record<string, unknown> = { active: true };
+	// Public catalog: only active products. The admin panel can include the
+	// inactive ones (the controller only allows it for admins).
+	list: async ({ page, limit, category, search, sort, includeInactive }: ListQuery) => {
+		const filter: Record<string, unknown> = includeInactive ? {} : { active: true };
 		if (category) filter.category_id = category;
 		if (search) filter.name = { $regex: escapeRegex(search), $options: "i" };
 
@@ -62,10 +64,12 @@ export const productUseCases = {
 			totalPages: Math.ceil(total / limit),
 		};
 	},
-	getById: async (id: string) => {
+	getById: async (id: string, includeInactive = false) => {
 		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
 		const product = await productServices.findById(id);
-		if (!product || !product.active) throw new Error("PRODUCT-NOT-FOUND");
+		if (!product || (!product.active && !includeInactive)) {
+			throw new Error("PRODUCT-NOT-FOUND");
+		}
 		return product;
 	},
 	create: async (input: ProductInput, userId: string) => {

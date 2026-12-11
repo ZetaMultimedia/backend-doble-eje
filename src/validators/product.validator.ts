@@ -6,6 +6,14 @@ const productIdParam = [
 	param("id").isMongoId().withMessage("Id de producto inválido"),
 ];
 
+// Only honored for Admin and Master Admin (see the controller); for anyone
+// else the catalog keeps showing active products only.
+const includeInactiveQuery = query("includeInactive")
+	.optional()
+	.isBoolean()
+	.withMessage("includeInactive debe ser true o false")
+	.toBoolean();
+
 const listProductsQuery = [
 	query("page")
 		.optional()
@@ -28,6 +36,7 @@ const listProductsQuery = [
 		.optional()
 		.isIn(["newest", "price_asc", "price_desc", "name"])
 		.withMessage("sort debe ser newest, price_asc, price_desc o name"),
+	includeInactiveQuery,
 ];
 
 // The same rules for create (required) and update (optional).
@@ -93,6 +102,7 @@ function keepValidatedBody(req: Request, res: Response, next: NextFunction) {
 
 export {
 	createProductBody,
+	includeInactiveQuery,
 	keepValidatedBody,
 	listProductsQuery,
 	productIdParam,
