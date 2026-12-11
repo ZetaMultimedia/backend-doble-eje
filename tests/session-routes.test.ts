@@ -91,6 +91,22 @@ describe("/api/categories with the cookie session", () => {
 			.set("Cookie", cookieFor(USER_ROLE.MASTER_ADMIN));
 		expect(asMaster.body.data[0].includeInactive).toBe(true);
 	});
+
+	it("reads as a visitor with an expired or invalid cookie instead of failing", async () => {
+		const res = await request(app)
+			.get("/api/categories?includeInactive=true")
+			.set("Cookie", "access_token=not-a-valid-token");
+		expect(res.status).toBe(200);
+		expect(res.body.data[0].includeInactive).toBe(false);
+	});
+
+	it("still rejects writes with an invalid cookie", async () => {
+		const res = await request(app)
+			.post("/api/categories")
+			.set("Cookie", "access_token=not-a-valid-token")
+			.send({ name: "Manuales" });
+		expect(res.status).toBe(401);
+	});
 });
 
 describe("/order with the cookie session", () => {

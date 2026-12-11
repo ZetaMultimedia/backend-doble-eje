@@ -17,51 +17,71 @@ function readToken(req: Request): string | undefined {
 	return undefined;
 }
 
+type SessionUser = NonNullable<Request["user"]>;
+type SessionResult = { user: SessionUser } | { error: string };
+
+// Checks the token and loads the user. The role always comes from the
+// database, not from the token, so a role change takes effect immediately.
+async function resolveSession(token: string): Promise<SessionResult> {
+	let userId: string;
+	try {
+		userId = verifyAccessToken(token).id;
+	} catch {
+		return { error: "Sesión inválida o expirada" };
+	}
+
+	const user = await userServices.findById(userId);
+	if (!user) return { error: "Usuario no encontrado" };
+
+	const rawUser = user as { isActive?: boolean; active?: boolean };
+	const isActive =
+		rawUser.isActive === false || rawUser.active === false
+			? false
+			: (rawUser.isActive ?? rawUser.active ?? false);
+	if (!isActive) return { error: "Usuario inactivo" };
+
+	return {
+		user: {
+			id: String(user._id),
+			email: user.email,
+			role: user.role ?? USER_ROLE.CLIENT,
+		},
+	};
+}
+
 async function requireAuth(req: Request, res: Response, next: NextFunction) {
 	const token = readToken(req);
 	if (!token) {
 		return res.status(401).json({ message: "Sesión requerida" });
 	}
 
-	let userId: string;
 	try {
-		userId = verifyAccessToken(token).id;
-	} catch {
-		return res.status(401).json({ message: "Sesión inválida o expirada" });
-	}
-
-	try {
-		const user = await userServices.findById(userId);
-		if (!user) {
-			return res.status(401).json({ message: "Usuario no encontrado" });
+		const session = await resolveSession(token);
+		if ("error" in session) {
+			return res.status(401).json({ message: session.error });
 		}
-		const rawUser = user as { isActive?: boolean; active?: boolean };
-		const isActive =
-			rawUser.isActive === false || rawUser.active === false
-				? false
-				: (rawUser.isActive ?? rawUser.active ?? false);
-		if (!isActive) {
-			return res.status(401).json({ message: "Usuario inactivo" });
-		}
-
-		// The role always comes from the database, not from the token, so a
-		// role change takes effect immediately.
-		req.user = {
-			id: String(user._id),
-			email: user.email,
-			role: user.role ?? USER_ROLE.CLIENT,
-		};
+		req.user = session.user;
 		next();
 	} catch (error) {
 		next(error);
 	}
 }
 
-// Public routes that show more to admins (e.g. inactive categories): with a
-// session it behaves like requireAuth, without one it lets the request through.
-function optionalAuth(req: Request, res: Response, next: NextFunction) {
-	if (!readToken(req)) return next();
-	return requireAuth(req, res, next);
+// Public routes that show more to admins (inactive categories and products).
+// A valid session sets req.user; no session, or an expired or invalid one,
+// continues as an anonymous visitor instead of failing with 401, so a stale
+// cookie never breaks the public catalog.
+async function optionalAuth(req: Request, _res: Response, next: NextFunction) {
+	const token = readToken(req);
+	if (!token) return next();
+
+	try {
+		const session = await resolveSession(token);
+		if ("user" in session) req.user = session.user;
+		next();
+	} catch (error) {
+		next(error);
+	}
 }
 
 function requireRoles(...allowedRoles: USER_ROLE[]) {
