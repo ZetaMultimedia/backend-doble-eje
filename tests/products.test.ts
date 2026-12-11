@@ -42,7 +42,7 @@ vi.mock("../src/services/user.service.js", () => ({
 vi.mock("../src/services/product.service.js", () => ({
 	productServices: {
 		list: async (options: {
-			filter: { active: boolean; category_id?: string; name?: { $regex: string } };
+			filter: { active?: boolean; category_id?: string; name?: { $regex: string } };
 			skip: number;
 			limit: number;
 		}) => {
@@ -50,7 +50,7 @@ vi.mock("../src/services/product.service.js", () => ({
 			const { filter, skip, limit } = options;
 			const matches = db.products.filter(
 				(product) =>
-					product.active === filter.active &&
+					(filter.active === undefined || product.active === filter.active) &&
 					(!filter.category_id || product.category_id === String(filter.category_id)) &&
 					(!filter.name || new RegExp(filter.name.$regex, "i").test(product.name)),
 			);
@@ -246,6 +246,49 @@ describe("GET /api/products", () => {
 		const fields = res.body.errors.map((error: { field: string }) => error.field);
 		expect(fields).toEqual(expect.arrayContaining(["page", "limit", "category", "sort"]));
 	});
+
+	it("includes inactive products only for Admin and Master Admin who ask for them", async () => {
+		const names = (res: { body: { items: { name: string }[] } }) =>
+			res.body.items.map((product) => product.name);
+
+		const anonymous = await request(app).get("/api/products?includeInactive=true");
+		expect(anonymous.body.total).toBe(3);
+
+		const asClient = await request(app)
+			.get("/api/products?includeInactive=true")
+			.set("Cookie", sessionFor(USER_ROLE.CLIENT));
+		expect(asClient.body.total).toBe(3);
+
+		const adminWithoutFlag = await request(app)
+			.get("/api/products")
+			.set("Cookie", sessionFor(USER_ROLE.ADMIN));
+		expect(adminWithoutFlag.body.total).toBe(3);
+
+		const asAdmin = await request(app)
+			.get("/api/products?includeInactive=true")
+			.set("Cookie", sessionFor(USER_ROLE.ADMIN));
+		expect(asAdmin.body.total).toBe(4);
+		expect(names(asAdmin)).toContain("Sierra oculta");
+
+		const asMaster = await request(app)
+			.get("/api/products?includeInactive=true&search=sierra")
+			.set("Cookie", sessionFor(USER_ROLE.MASTER_ADMIN));
+		expect(names(asMaster)).toEqual(["Sierra oculta"]);
+	});
+
+	it("keeps working as a visitor with an expired or invalid session cookie", async () => {
+		const res = await request(app)
+			.get("/api/products?includeInactive=true")
+			.set("Cookie", "access_token=not-a-valid-token");
+		expect(res.status).toBe(200);
+		expect(res.body.total).toBe(3);
+	});
+
+	it("returns 400 for an invalid includeInactive", async () => {
+		const res = await request(app).get("/api/products?includeInactive=maybe");
+		expect(res.status).toBe(400);
+		expect(res.body.errors[0].field).toBe("includeInactive");
+	});
 });
 
 describe("GET /api/products/:id", () => {
@@ -261,6 +304,28 @@ describe("GET /api/products/:id", () => {
 		expect((await request(app).get(`/api/products/${hidden.body._id}`)).status).toBe(404);
 		expect((await request(app).get(`/api/products/${"0".repeat(24)}`)).status).toBe(404);
 		expect((await request(app).get("/api/products/not-an-id")).status).toBe(400);
+	});
+
+	it("returns an inactive product only to Admin and Master Admin who ask for it", async () => {
+		const admin = sessionFor(USER_ROLE.ADMIN);
+		const hidden = await request(app)
+			.post("/api/products")
+			.set("Cookie", admin)
+			.send({ ...validProduct, active: false });
+		const url = `/api/products/${hidden.body._id}?includeInactive=true`;
+
+		expect((await request(app).get(url)).status).toBe(404);
+		expect((await request(app).get(url).set("Cookie", sessionFor(USER_ROLE.CLIENT))).status).toBe(404);
+		expect(
+			(await request(app).get(`/api/products/${hidden.body._id}`).set("Cookie", admin)).status,
+		).toBe(404);
+
+		const asAdmin = await request(app).get(url).set("Cookie", admin);
+		expect(asAdmin.status).toBe(200);
+		expect(asAdmin.body.active).toBe(false);
+		expect(
+			(await request(app).get(url).set("Cookie", sessionFor(USER_ROLE.MASTER_ADMIN))).status,
+		).toBe(200);
 	});
 });
 
