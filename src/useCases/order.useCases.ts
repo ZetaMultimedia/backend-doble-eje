@@ -1,5 +1,6 @@
 import { isValidObjectId, Types } from "mongoose";
 import { ORDER_STATUS, OrderItem } from "../models/order.model.js";
+import { ADMIN_ROLES } from "../middleware/auth.middleware.js";
 import { USER_ROLE } from "../models/user.model.js";
 import { orderServices } from "../services/order.service.js";
 import { productServices } from "../services/product.service.js";
@@ -58,7 +59,7 @@ export const orderUseCases = {
 			typeof order.user_id === "object" && "_id" in order.user_id
 				? String(order.user_id._id)
 				: String(order.user_id);
-		if (role !== USER_ROLE.ADMIN && ownerId !== userId) {
+		if (!ADMIN_ROLES.includes(role) && ownerId !== userId) {
 			throw new Error("ORDER-FORBIDDEN");
 		}
 		return order;

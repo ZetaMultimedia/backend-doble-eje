@@ -3,12 +3,15 @@ import { categoryControllers } from "../controllers/category.controller.js";
 import {categoryIdValidator,
   createCategoryValidator,
   listCategoriesValidator,
-  optionalAuth,
   updateCategoryValidator,
 } from "../middleware/category.middleware.js";
 import { validator } from "../middleware/validator.js";
-import { authorizeRoles, verifyToken } from "../middleware/jwt.js";
-import { USER_ROLE } from "../models/user.model.js";
+import {
+  ADMIN_ROLES,
+  optionalAuth,
+  requireAuth,
+  requireRoles,
+} from "../middleware/auth.middleware.js";
 
 const categoryRouter = Router();
 
@@ -29,24 +32,24 @@ categoryRouter.get(
 
 categoryRouter.post(
   "/",
-  verifyToken,
-  authorizeRoles(USER_ROLE.ADMIN),
+  requireAuth,
+  requireRoles(...ADMIN_ROLES),
   createCategoryValidator,
   validator,
   categoryControllers.create,
 );
 categoryRouter.patch(
   "/:id",
-  verifyToken,
-  authorizeRoles(USER_ROLE.ADMIN),
+  requireAuth,
+  requireRoles(...ADMIN_ROLES),
   updateCategoryValidator,
   validator,
   categoryControllers.update,
 );
 categoryRouter.delete(
   "/:id",
-  verifyToken,
-  authorizeRoles(USER_ROLE.ADMIN),
+  requireAuth,
+  requireRoles(...ADMIN_ROLES),
   categoryIdValidator,
   validator,
   categoryControllers.delete,

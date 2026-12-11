@@ -44,7 +44,7 @@ export const productServices = {
 		);
 	},
 	categoryExists: async (id: string) => {
-		return Boolean(await CategoryModel.exists({ _id: id, active: true }));
+		return Boolean(await CategoryModel.exists({ _id: id, isActive: true }));
 	},
 };
 
