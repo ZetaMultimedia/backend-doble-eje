@@ -15,7 +15,14 @@ export const orderUseCases = {
 		const items: OrderItem[] = [];
 		let currency;
 
-		for (const requestedItem of requestedItems) {
+				// Repeated lines are added up so they can't get around the stock check.
+		const quantities = new Map<string, number>();
+		for (const { product_id, quantity } of requestedItems) {
+			quantities.set(product_id, (quantities.get(product_id) ?? 0) + quantity);
+		}
+
+		for (const [product_id, quantity] of quantities) {
+			const requestedItem = { product_id, quantity };
 			const product = await productServices.findById(requestedItem.product_id);
 			if (!product || !product.active) throw new Error("PRODUCT-NOT-AVAILABLE");
 			if (requestedItem.quantity > product.stock) {
