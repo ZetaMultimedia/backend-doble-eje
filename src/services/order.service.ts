@@ -12,7 +12,7 @@ export const orderServices = {
 	},
 	list: async () => {
 		return await OrderModel.find()
-			.populate("user_id", "name lastname email")
+			.populate("user_id", "firstName lastName email")
 			.sort({ createdAt: -1 });
 	},
 	getById: async (id: string) => {
