@@ -16,6 +16,13 @@ interface OrderItem {
 	promo?: string;
 }
 
+interface OrderEvent {
+	from?: ORDER_STATUS;
+	to: ORDER_STATUS;
+	by: Types.ObjectId;
+	at: Date;
+}
+
 interface Order {
 	user_id: Types.ObjectId;
 	items: OrderItem[];
@@ -28,6 +35,9 @@ interface Order {
 	mercadopago_payment_id?: string;
 	createdAt: Date;
 	updatedAt: Date;
+	source?: "ONLINE" | "MANUAL";
+	customer_name?: string;
+	history?: OrderEvent[];
 }
 
 const orderItemSchema = new Schema<OrderItem>(
@@ -62,6 +72,17 @@ const orderSchema = new Schema<Order>(
 		cash_payment: { type: Boolean, default: false, required: true },
 		mercadopago_preference_id: { type: String },
 		mercadopago_payment_id: { type: String },
+		source: { type: String, enum: ["ONLINE", "MANUAL"], default: "ONLINE" },
+		customer_name: { type: String, trim: true, maxlength: 120 },
+		history: [
+			{
+				_id: false,
+				from: String,
+				to: { type: String, required: true },
+				by: { type: Schema.Types.ObjectId, ref: "User", required: true },
+				at: { type: Date, default: Date.now },
+			},
+		],
 	},
 	{ timestamps: true },
 );
