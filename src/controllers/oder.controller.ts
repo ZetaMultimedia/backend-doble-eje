@@ -1,7 +1,32 @@
 import { Request, Response } from "express";
 import { orderUseCases } from "../useCases/order.useCases.js";
 
+const ERRORS: Record<string, [number, string]> = {
+	"PRODUCT-NOT-AVAILABLE": [400, "Producto no disponible"],
+	"INSUFFICIENT-STOCK": [400, "Stock insuficiente"],
+	"MIXED-CURRENCIES": [400, "Todos los productos deben tener la misma moneda"],
+	"ORDER-NOT-FOUND": [404, "Orden no encontrada"],
+	"INVALID-TRANSITION": [409, "El pedido no puede pasar a ese estado"],
+};
+
+function sendError(res: Response, error: unknown) {
+	const known = error instanceof Error ? ERRORS[error.message] : undefined;
+	const [status, message] = known ?? [500, "Error interno"];
+	return res.status(status).json({ message });
+}
 export const orderControllers = {
+		updateStatus: async (req: Request, res: Response) => {
+		try {
+			const order = await orderUseCases.updateStatus(
+				req.params.id as string,
+				req.body?.status,
+				req.user!.id,
+			);
+			res.status(200).json(order);
+		} catch (error) {
+			sendError(res, error);
+		}
+	},
 	create: async (req: Request, res: Response) => {
 		try {
 			const order = await orderUseCases.create(req.user!.id, req.body.items);

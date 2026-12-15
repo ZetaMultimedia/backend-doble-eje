@@ -7,6 +7,7 @@ const orderRouter = Router();
 
 orderRouter.use(requireAuth);
 orderRouter.post("/", validateOrder, orderControllers.create);
+orderRouter.patch("/:id/status", requireRoles(...ADMIN_ROLES), orderControllers.updateStatus);
 orderRouter.get("/me", orderControllers.listMine);
 orderRouter.get(
   "/",
