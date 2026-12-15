@@ -1,0 +1,66 @@
+import { model, Schema } from "mongoose";
+
+// GENERAL: a question about products or orders.
+// VISIT: a request to schedule a visit of the integral service.
+enum INQUIRY_TYPE {
+	GENERAL = "GENERAL",
+	VISIT = "VISIT",
+}
+
+// NEW -> CONTACTED -> VISIT_SCHEDULED -> CLOSED (the admin can move freely
+// between them; CLOSED can be reopened).
+enum INQUIRY_STATUS {
+	NEW = "NEW",
+	CONTACTED = "CONTACTED",
+	VISIT_SCHEDULED = "VISIT_SCHEDULED",
+	CLOSED = "CLOSED",
+}
+
+interface Inquiry {
+	name: string;
+	email: string;
+	phone?: string;
+	type: INQUIRY_TYPE;
+	preferredDate?: Date;
+	preferredTime?: string;
+	message: string;
+	status: INQUIRY_STATUS;
+	notes: string;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+const inquirySchema = new Schema<Inquiry>(
+	{
+		name: { type: String, required: true, trim: true, maxlength: 80 },
+		email: { type: String, required: true, trim: true, lowercase: true, maxlength: 120 },
+		phone: { type: String, trim: true, maxlength: 30 },
+		type: {
+			type: String,
+			enum: Object.values(INQUIRY_TYPE),
+			default: INQUIRY_TYPE.GENERAL,
+			required: true,
+		},
+		preferredDate: { type: Date },
+		preferredTime: { type: String, trim: true, maxlength: 50 },
+		message: { type: String, required: true, trim: true, maxlength: 1000 },
+		status: {
+			type: String,
+			enum: Object.values(INQUIRY_STATUS),
+			default: INQUIRY_STATUS.NEW,
+			required: true,
+		},
+		// Internal notes for the team; never shown to the customer.
+		notes: { type: String, trim: true, maxlength: 1000, default: "" },
+	},
+	{ timestamps: true },
+);
+
+// Admin panel: newest first, optionally filtered by status or type.
+inquirySchema.index({ status: 1, createdAt: -1 });
+inquirySchema.index({ type: 1, createdAt: -1 });
+
+const InquiryModel = model<Inquiry>("Inquiry", inquirySchema, "Inquiries");
+
+export type { Inquiry };
+export { INQUIRY_STATUS, INQUIRY_TYPE, InquiryModel };
