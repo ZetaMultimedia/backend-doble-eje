@@ -1,6 +1,7 @@
 import { rateLimit } from "express-rate-limit";
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
+const ONE_HOUR = 60 * 60 * 1000;
 
 // Limits brute force on login and register. Each call creates an independent
 // limiter with its own counter.
@@ -16,4 +17,17 @@ function createAuthRateLimiter(limit = Number(process.env.AUTH_RATE_LIMIT_MAX) |
 	});
 }
 
-export { createAuthRateLimiter };
+// Limits spam on the public contact form: a few inquiries per hour per IP.
+function createContactRateLimiter(limit = Number(process.env.CONTACT_RATE_LIMIT_MAX) || 5) {
+	return rateLimit({
+		windowMs: ONE_HOUR,
+		limit,
+		standardHeaders: "draft-8",
+		legacyHeaders: false,
+		message: {
+			message: "Enviaste demasiadas consultas. Probá de nuevo más tarde.",
+		},
+	});
+}
+
+export { createAuthRateLimiter, createContactRateLimiter };
