@@ -21,6 +21,14 @@ export const orderServices = {
 			"name lastname email",
 		);
 	},
+		// Filtering by the previous status avoids overwriting a concurrent change.
+	changeStatus: async (id: string, from: ORDER_STATUS, to: ORDER_STATUS, by: string) => {
+		return await OrderModel.findOneAndUpdate(
+			{ _id: id, status: from },
+			{ status: to, $push: { history: { from, to, by, at: new Date() } } },
+			{ new: true },
+		);
+	},
 	savePreference: async (id: string, preferenceId: string) => {
 		return await OrderModel.findByIdAndUpdate(
 			id,

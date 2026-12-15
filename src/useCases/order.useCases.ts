@@ -51,6 +51,20 @@ export const orderUseCases = {
 			status: ORDER_STATUS.PENDING,
 		});
 	},
+		updateStatus: async (id: string, status: ORDER_STATUS, adminId: string) => {
+		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
+		const order = await orderServices.getById(id);
+		if (!order) throw new Error("ORDER-NOT-FOUND");
+		const allowed = {
+			PENDING: ["PAID", "CANCELLED"],
+			PAID: ["CANCELLED"],
+			CANCELLED: [],
+		}[order.status] as string[];
+		if (!allowed.includes(status)) throw new Error("INVALID-TRANSITION");
+		const updated = await orderServices.changeStatus(id, order.status, status, adminId);
+		if (!updated) throw new Error("INVALID-TRANSITION");
+		return updated;
+	},
 	listMine: async (userId: string) => {
 		return await orderServices.listByUser(userId);
 	},
