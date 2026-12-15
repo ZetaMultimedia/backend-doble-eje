@@ -8,6 +8,7 @@ import { categoryRouter } from "./routes/category.router.js";
 import { orderRouter } from "./routes/order.router.js";
 import { productRouter } from "./routes/product.router.js";
 import { userRouter } from "./routes/user.router.js";
+import { zoneRouter } from "./routes/zone.router.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -57,5 +58,6 @@ app.use("/api/categories", categoryRouter);
 app.use("/order", orderRouter);
 app.use("/api/orders", orderRouter);
 app.use("/api/users", userRouter);
+app.use("/api/zones", zoneRouter);
 app.use(errorHandler);
 export default app;
