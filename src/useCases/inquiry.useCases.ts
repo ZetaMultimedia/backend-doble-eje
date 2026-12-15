@@ -1,0 +1,69 @@
+import { isValidObjectId } from "mongoose";
+import { INQUIRY_STATUS, INQUIRY_TYPE } from "../models/inquiry.model.js";
+import { inquiryServices } from "../services/inquiry.service.js";
+
+interface CreateInput {
+	name: string;
+	email: string;
+	phone?: string;
+	type?: INQUIRY_TYPE;
+	preferredDate?: Date;
+	preferredTime?: string;
+	message: string;
+}
+
+interface ListQuery {
+	page: number;
+	limit: number;
+	status?: INQUIRY_STATUS;
+	type?: INQUIRY_TYPE;
+}
+
+interface UpdateInput {
+	status?: INQUIRY_STATUS;
+	notes?: string;
+}
+
+export const inquiryUseCases = {
+	// Public: status and notes are always set by the backend, never by the form.
+	create: async (input: CreateInput) => {
+		return await inquiryServices.create({
+			name: input.name,
+			email: input.email,
+			phone: input.phone || undefined,
+			type: input.type ?? INQUIRY_TYPE.GENERAL,
+			preferredDate: input.preferredDate,
+			preferredTime: input.preferredTime || undefined,
+			message: input.message,
+		});
+	},
+
+	list: async ({ page, limit, status, type }: ListQuery) => {
+		const filter: Record<string, unknown> = {};
+		if (status) filter.status = status;
+		if (type) filter.type = type;
+		const { items, total } = await inquiryServices.list({
+			filter,
+			skip: (page - 1) * limit,
+			limit,
+		});
+		return { items, page, limit, total, totalPages: Math.ceil(total / limit) };
+	},
+
+	getById: async (id: string) => {
+		if (!isValidObjectId(id)) throw new Error("INQUIRY-NOT-FOUND");
+		const inquiry = await inquiryServices.findById(id);
+		if (!inquiry) throw new Error("INQUIRY-NOT-FOUND");
+		return inquiry;
+	},
+
+	update: async (id: string, changes: UpdateInput) => {
+		if (!isValidObjectId(id)) throw new Error("INQUIRY-NOT-FOUND");
+		const allowed: UpdateInput = {};
+		if (changes.status !== undefined) allowed.status = changes.status;
+		if (changes.notes !== undefined) allowed.notes = changes.notes;
+		const inquiry = await inquiryServices.update(id, allowed);
+		if (!inquiry) throw new Error("INQUIRY-NOT-FOUND");
+		return inquiry;
+	},
+};
