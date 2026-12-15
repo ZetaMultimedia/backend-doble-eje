@@ -7,6 +7,7 @@ const ERRORS: Record<string, [number, string]> = {
 	"MIXED-CURRENCIES": [400, "Todos los productos deben tener la misma moneda"],
 	"ORDER-NOT-FOUND": [404, "Orden no encontrada"],
 	"INVALID-TRANSITION": [409, "El pedido no puede pasar a ese estado"],
+	"CUSTOMER-NOT-FOUND": [400, "No hay un cliente con ese email"],
 };
 
 function sendError(res: Response, error: unknown) {
@@ -15,6 +16,18 @@ function sendError(res: Response, error: unknown) {
 	return res.status(status).json({ message });
 }
 export const orderControllers = {
+		createManual: async (req: Request, res: Response) => {
+		try {
+			const { items, customer_email, customer_name } = req.body;
+			const order = await orderUseCases.createManual(req.user!.id, items, {
+				email: customer_email,
+				name: customer_name,
+			});
+			res.status(201).json(order);
+		} catch (error) {
+			sendError(res, error);
+		}
+	},
 		updateStatus: async (req: Request, res: Response) => {
 		try {
 			const order = await orderUseCases.updateStatus(
