@@ -1,7 +1,9 @@
 import { HydratedDocument, Query, QueryFilter, Types } from "mongoose";
 import { Order, ORDER_STATUS, OrderModel } from "../models/order.model.js";
 
-type NewOrder = Omit<Order, "cash_payment" | "createdAt" | "updatedAt">;
+type NewOrder = Omit<Order, "cash_payment" | "createdAt" | "updatedAt"> & {
+	cash_payment?: boolean;
+};
 
 export const orderServices = {
 	create: async (order: NewOrder) => {

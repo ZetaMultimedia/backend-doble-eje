@@ -1,9 +1,11 @@
 import { isValidObjectId, Types } from "mongoose";
-import { ORDER_STATUS, OrderItem } from "../models/order.model.js";
+import { ORDER_STATUS, Order, OrderItem } from "../models/order.model.js";
 import { ADMIN_ROLES } from "../middleware/auth.middleware.js";
-import { USER_ROLE } from "../models/user.model.js";
+import { USER_ROLE, UserModel } from "../models/user.model.js";
 import { orderServices } from "../services/order.service.js";
 import { productServices } from "../services/product.service.js";
+
+type ManualData = Partial<Pick<Order, "source" | "customer_name" | "history">>;
 
 interface newOrderItem {
 	product_id: string;
@@ -11,7 +13,7 @@ interface newOrderItem {
 }
 
 export const orderUseCases = {
-	create: async (userId: string, requestedItems: newOrderItem[]) => {
+		create: async (userId: string, requestedItems: newOrderItem[], extra: ManualData = {}) => {
 		const items: OrderItem[] = [];
 		let currency;
 
@@ -49,6 +51,24 @@ export const orderUseCases = {
 			total,
 			currency: currency!,
 			status: ORDER_STATUS.PENDING,
+						...extra,
+		});
+	},
+		createManual: async (
+		adminId: string,
+		items: newOrderItem[],
+		customer: { email?: string; name?: string },
+	) => {
+		let ownerId = adminId;
+		if (customer.email) {
+			const user = await UserModel.findOne({ email: customer.email.trim().toLowerCase() });
+			if (!user) throw new Error("CUSTOMER-NOT-FOUND");
+			ownerId = String(user._id);
+		}
+		return await orderUseCases.create(ownerId, items, {
+			source: "MANUAL",
+			customer_name: customer.name,
+			history: [{ to: ORDER_STATUS.PENDING, by: new Types.ObjectId(adminId), at: new Date() }],
 		});
 	},
 		updateStatus: async (id: string, status: ORDER_STATUS, adminId: string) => {
