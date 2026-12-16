@@ -7,6 +7,7 @@ import { authRouter } from "./routes/auth.router.js";
 import { categoryRouter } from "./routes/category.router.js";
 import { contactRouter } from "./routes/contact.router.js";
 import { orderRouter } from "./routes/order.router.js";
+import { couponRouter } from "./routes/coupon.router.js";
 import { productRouter } from "./routes/product.router.js";
 import { userRouter } from "./routes/user.router.js";
 import { zoneRouter } from "./routes/zone.router.js";
@@ -55,6 +56,7 @@ app.get("/health", (_req, res) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/products", productRouter);
+app.use("/api/coupons", couponRouter);
 app.use("/api/categories", categoryRouter);
 app.use("/order", orderRouter);
 app.use("/api/orders", orderRouter);
