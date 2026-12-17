@@ -110,6 +110,13 @@ const orderSchema = new Schema<Order>(
 	{ timestamps: true },
 );
 
+// Índices para las métricas (/api/metrics).
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ user_id: 1, createdAt: -1 });
+orderSchema.index({ "items.product_id": 1 });
+orderSchema.index({ coupon: 1 });
+
 const OrderModel = model<Order>("Order", orderSchema, "Orders");
 
 export type { KitOrderSnapshot, Order, OrderItem };
