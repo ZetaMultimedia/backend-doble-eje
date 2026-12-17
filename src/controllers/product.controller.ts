@@ -20,6 +20,20 @@ function handleError(res: Response, error: unknown, context: string) {
 	if (code === "PRODUCT-NOT-FOUND") {
 		return res.status(404).json({ message: "Producto no encontrado" });
 	}
+	if (code === "SUBCATEGORY-INVALID") {
+		return res.status(400).json({
+			message: "Datos inválidos",
+			errors: [
+				{
+					field: "subcategory_id",
+					message: "La sub-categoría no existe, está inactiva o no pertenece a la categoría",
+				},
+			],
+		});
+	}
+	if (code === "KIT-NOT-FOUND") {
+		return res.status(404).json({ message: "Kit no encontrado" });
+	}
 	if (code === "CATEGORY-NOT-FOUND") {
 		return res
 			.status(400)
@@ -44,6 +58,7 @@ export const productControllers = {
 				category: queryParams.category,
 				search: queryParams.search || undefined,
 				sort: queryParams.sort,
+				subcategory: queryParams.subcategory,
 				includeInactive: wantsInactive(req, queryParams.includeInactive),
 			});
 			return res.status(200).json(result);
@@ -61,6 +76,19 @@ export const productControllers = {
 			return res.status(200).json(product);
 		} catch (error) {
 			return handleError(res, error, "get product");
+		}
+	},
+	compatible: async (req: Request, res: Response) => {
+		try {
+			const queryParams = matchedData(req, { locations: ["query"] });
+			const result = await productUseCases.compatible(req.params.id as string, {
+				page: queryParams.page ?? 1,
+				limit: queryParams.limit ?? 20,
+				kitId: queryParams.kit_id,
+			});
+			return res.status(200).json(result);
+		} catch (error) {
+			return handleError(res, error, "list compatible products");
 		}
 	},
 	create: async (req: Request, res: Response) => {

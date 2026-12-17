@@ -36,7 +36,18 @@ const listProductsQuery = [
 		.optional()
 		.isIn(["newest", "price_asc", "price_desc", "name"])
 		.withMessage("sort debe ser newest, price_asc, price_desc o name"),
+	query("subcategory").optional().isMongoId().withMessage("Sub-categoría inválida"),
 	includeInactiveQuery,
+];
+
+const compatibleQuery = [
+	query("kit_id").optional().isMongoId().withMessage("Id de kit inválido"),
+	query("page").optional().isInt({ min: 1 }).withMessage("page debe ser un entero mayor a 0").toInt(),
+	query("limit")
+		.optional()
+		.isInt({ min: 1, max: 50 })
+		.withMessage("limit debe estar entre 1 y 50")
+		.toInt(),
 ];
 
 // The same rules for create (required) and update (optional).
@@ -63,6 +74,11 @@ function productFields(optional: boolean) {
 			.withMessage("El stock debe ser un entero mayor o igual a 0")
 			.toInt(),
 		field("category_id").isMongoId().withMessage("Categoría inválida"),
+		// null removes the subcategory.
+		body("subcategory_id")
+			.optional({ values: "null" })
+			.isMongoId()
+			.withMessage("Sub-categoría inválida"),
 		body("currency")
 			.optional()
 			.isIn(Object.values(CURRENCY))
@@ -93,7 +109,11 @@ const updateProductBody = productFields(true);
 // Keeps only the fields declared in the validators, so the client cannot set
 // createdBy_id, _id, timestamps or any other field.
 function keepValidatedBody(req: Request, res: Response, next: NextFunction) {
+	// matchedData leaves out optional fields sent as null; subcategory_id: null
+	// is a real change (it removes the subcategory), so it is kept.
+	const removesSubcategory = req.body?.subcategory_id === null;
 	req.body = matchedData(req, { locations: ["body"], includeOptionals: false });
+	if (removesSubcategory) req.body.subcategory_id = null;
 	if (req.method === "PATCH" && Object.keys(req.body).length === 0) {
 		return res.status(400).json({ message: "No hay campos para actualizar" });
 	}
@@ -101,6 +121,7 @@ function keepValidatedBody(req: Request, res: Response, next: NextFunction) {
 }
 
 export {
+	compatibleQuery,
 	createProductBody,
 	includeInactiveQuery,
 	keepValidatedBody,

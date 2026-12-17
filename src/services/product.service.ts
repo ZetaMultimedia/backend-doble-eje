@@ -43,8 +43,19 @@ export const productServices = {
 			{ new: true },
 		);
 	},
+	reserveStock: async (id: string, quantity: number) => {
+		return await ProductModel.findOneAndUpdate(
+			{ _id: id, active: true, stock: { $gte: quantity } },
+			{ $inc: { stock: -quantity } },
+			{ new: true },
+		);
+	},
 	categoryExists: async (id: string) => {
 		return Boolean(await CategoryModel.exists({ _id: id, isActive: true }));
+	},
+	// An active subcategory (a category with a parent).
+	findActiveSubcategory: async (id: string) => {
+		return await CategoryModel.findOne({ _id: id, isActive: true, parent_id: { $ne: null } });
 	},
 };
 

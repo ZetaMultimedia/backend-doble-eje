@@ -43,4 +43,17 @@ function createChatbotRateLimiter(limit = Number(process.env.CHATBOT_RATE_LIMIT_
 	});
 }
 
-export { createAuthRateLimiter, createChatbotRateLimiter, createContactRateLimiter };
+function createKitRateLimiter(limit = Number(process.env.KIT_RATE_LIMIT_MAX) || 60) {
+	return rateLimit({
+		windowMs: ONE_HOUR,
+		limit,
+		standardHeaders: "draft-8",
+		legacyHeaders: false,
+		message: {
+			valid: false,
+			errors: [{ code: "RATE-LIMIT", message: "Demasiadas validaciones. Probá nuevamente más tarde." }],
+		},
+	});
+}
+
+export { createAuthRateLimiter, createChatbotRateLimiter, createContactRateLimiter, createKitRateLimiter };

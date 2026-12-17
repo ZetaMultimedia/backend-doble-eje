@@ -73,6 +73,8 @@ beforeAll(async () => {
 		description: "Producto de prueba",
 		price: 1000,
 		stock: 20,
+		// Products are created inactive by default; validate() only prices active ones.
+		active: true,
 		category_id: new mongoose.Types.ObjectId(),
 		createdBy_id: new mongoose.Types.ObjectId(),
 	});
@@ -225,4 +227,4 @@ describe("canje de usos", () => {
 		expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
 		expect((await CouponModel.findOne({ name: "UNICO" }))?.usedCount).toBe(1);
 	});
-});
+});

@@ -4,7 +4,9 @@ import { ProductModel } from "../models/product.model.js";
 
 const NAME_COLLATION = { locale: "es", strength: 1 } as const;
 
-type CategoryChanges = Partial<Pick<Category, "name" | "description" | "isActive">>;
+type CategoryChanges = Partial<
+	Pick<Category, "name" | "description" | "isActive" | "parent_id" | "subcategories">
+>;
 
 
 const categoriesServices = {

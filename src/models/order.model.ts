@@ -16,6 +16,15 @@ interface OrderItem {
 	promo?: string;
 }
 
+interface KitOrderSnapshot {
+	kit_id?: Types.ObjectId;
+	name?: string;
+	quantity: number;
+	currency: CURRENCY;
+	total: number;
+	components: OrderItem[];
+}
+
 interface OrderEvent {
 	from?: ORDER_STATUS;
 	to: ORDER_STATUS;
@@ -38,6 +47,7 @@ interface Order {
 	source?: "ONLINE" | "MANUAL";
 	customer_name?: string;
 	history?: OrderEvent[];
+	kits?: KitOrderSnapshot[];
 }
 
 const orderItemSchema = new Schema<OrderItem>(
@@ -48,6 +58,18 @@ const orderItemSchema = new Schema<OrderItem>(
 		quantity: { type: Number, required: true, min: 1 },
 		subtotal: { type: Number, required: true },
 		promo: { type: String, required: false, ref: "Promo", trim: true },
+	},
+	{ _id: false },
+);
+
+const kitOrderSnapshotSchema = new Schema<KitOrderSnapshot>(
+	{
+		kit_id: { type: Schema.Types.ObjectId, ref: "Kit", required: false },
+		name: { type: String, trim: true, maxlength: 120 },
+		quantity: { type: Number, required: true, min: 1 },
+		currency: { type: String, enum: Object.values(CURRENCY), required: true },
+		total: { type: Number, required: true, min: 0 },
+		components: { type: [orderItemSchema], required: true },
 	},
 	{ _id: false },
 );
@@ -74,6 +96,7 @@ const orderSchema = new Schema<Order>(
 		mercadopago_payment_id: { type: String },
 		source: { type: String, enum: ["ONLINE", "MANUAL"], default: "ONLINE" },
 		customer_name: { type: String, trim: true, maxlength: 120 },
+		kits: { type: [kitOrderSnapshotSchema], default: [] },
 		history: [
 			{
 				_id: false,
@@ -87,7 +110,14 @@ const orderSchema = new Schema<Order>(
 	{ timestamps: true },
 );
 
+// Índices para las métricas (/api/metrics).
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ user_id: 1, createdAt: -1 });
+orderSchema.index({ "items.product_id": 1 });
+orderSchema.index({ coupon: 1 });
+
 const OrderModel = model<Order>("Order", orderSchema, "Orders");
 
-export type { Order, OrderItem };
+export type { KitOrderSnapshot, Order, OrderItem };
 export { ORDER_STATUS, OrderModel };
