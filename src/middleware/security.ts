@@ -30,4 +30,17 @@ function createContactRateLimiter(limit = Number(process.env.CONTACT_RATE_LIMIT_
 	});
 }
 
-export { createAuthRateLimiter, createContactRateLimiter };
+// Limits automated abuse on the public chatbot: a few messages per hour per IP.
+function createChatbotRateLimiter(limit = Number(process.env.CHATBOT_RATE_LIMIT_MAX) || 20) {
+	return rateLimit({
+		windowMs: ONE_HOUR,
+		limit,
+		standardHeaders: "draft-8",
+		legacyHeaders: false,
+		message: {
+			message: "Enviaste demasiados mensajes. Probá de nuevo más tarde.",
+		},
+	});
+}
+
+export { createAuthRateLimiter, createChatbotRateLimiter, createContactRateLimiter };
