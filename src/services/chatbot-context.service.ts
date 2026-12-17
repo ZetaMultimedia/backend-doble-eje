@@ -37,10 +37,18 @@ function trimText(value: unknown, max: number): string {
 	return `${clean.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
 }
 
+function formatAmount(value: number): string {
+	const amount = Number.isFinite(value) ? value : 0;
+	const sign = amount < 0 ? "-" : "";
+	const raw = String(Math.abs(amount));
+	const [integerPart = "0", decimalPart] = raw.split(".");
+	const grouped = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+	return `${sign}${grouped}${decimalPart ? `,${decimalPart}` : ""}`;
+}
+
 function formatPrice(price: number, currency: string): string {
 	const safeCurrency = currency === "USD" ? "USD" : "ARS";
-	const amount = Number.isFinite(price) ? price : 0;
-	return `${safeCurrency} ${amount}`;
+	return `$${formatAmount(price)} ${safeCurrency}`;
 }
 
 function formatDays(days: number[] | undefined): string {
