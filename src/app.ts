@@ -13,6 +13,7 @@ import { userRouter } from "./routes/user.router.js";
 import { zoneRouter } from "./routes/zone.router.js";
 import { kitRouter } from "./routes/kit.router.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { metricsRouter } from "./routes/metrics.router.js";
 
 const app = express();
 const localFrontendUrl = "http://localhost:5173";
@@ -65,5 +66,6 @@ app.use("/api/users", userRouter);
 app.use("/api/zones", zoneRouter);
 app.use("/api/contact", contactRouter);
 app.use("/api/kits", kitRouter);
+app.use("/api/metrics", metricsRouter);
 app.use(errorHandler);
 export default app;
