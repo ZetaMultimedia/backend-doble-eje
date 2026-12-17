@@ -53,6 +53,10 @@ export const productServices = {
 	categoryExists: async (id: string) => {
 		return Boolean(await CategoryModel.exists({ _id: id, isActive: true }));
 	},
+	// An active subcategory (a category with a parent).
+	findActiveSubcategory: async (id: string) => {
+		return await CategoryModel.findOne({ _id: id, isActive: true, parent_id: { $ne: null } });
+	},
 };
 
 export type { NewProduct, ProductChanges };

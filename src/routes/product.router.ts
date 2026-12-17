@@ -8,6 +8,7 @@ import {
 } from "../middleware/auth.middleware.js";
 import { handleValidation } from "../validators/auth.validator.js";
 import {
+	compatibleQuery,
 	createProductBody,
 	includeInactiveQuery,
 	keepValidatedBody,
@@ -27,6 +28,14 @@ productRouter.get(
 	listProductsQuery,
 	handleValidation,
 	productControllers.list,
+);
+// Public: products that can go in the same kit (Page/Kit).
+productRouter.get(
+	"/:id/compatible",
+	productIdParam,
+	compatibleQuery,
+	handleValidation,
+	productControllers.compatible,
 );
 productRouter.get(
 	"/:id",

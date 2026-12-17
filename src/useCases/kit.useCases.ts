@@ -1,6 +1,8 @@
 import { isValidObjectId, Types } from "mongoose";
-import { Kit, KitModel } from "../models/kit.model.js";
+import { CategoryModel } from "../models/category.model.js";
+import { Kit, KitCompatibilityRule, KitModel } from "../models/kit.model.js";
 import { productServices } from "../services/product.service.js";
+import { productSubcategoryId, ruleSubcategoryIds } from "../utils/compatibility.js";
 
 interface RequestedComponent {
 	product_id: string;
@@ -39,6 +41,56 @@ interface ValidationResult {
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+interface RuleInput {
+	requiredSubcategoryIds?: string[];
+	allowedSubcategoryIds?: string[];
+	combinations?: { subcategoryIds: string[]; quantity?: number }[];
+}
+
+interface KitInput {
+	name?: string;
+	compatibility?: RuleInput;
+	active?: boolean;
+}
+
+// Subcategory names for the panel and Page/Kit.
+const POPULATE = ["requiredSubcategoryIds", "allowedSubcategoryIds", "combinations.subcategoryIds"].map(
+	(path) => ({ path: `compatibility.${path}`, select: "name parent_id isActive" }),
+);
+
+const unique = (ids: string[] = []) => [...new Set(ids)];
+
+// Every id must be an active subcategory. When the rule lists allowed
+// subcategories, the required ones and the ones in combinations are allowed
+// too (otherwise validate() would reject them).
+async function normalizeRule(rule: RuleInput): Promise<KitCompatibilityRule> {
+	const required = unique(rule.requiredSubcategoryIds);
+	const combinations = (rule.combinations ?? []).map((combination) => ({
+		subcategoryIds: unique(combination.subcategoryIds).map((id) => new Types.ObjectId(id)),
+		quantity: combination.quantity ?? 1,
+	}));
+	let allowed = unique(rule.allowedSubcategoryIds);
+	if (allowed.length > 0) {
+		allowed = unique([...allowed, ...required, ...combinations.flatMap((c) => c.subcategoryIds.map(String))]);
+	}
+
+	const normalized: KitCompatibilityRule = {
+		requiredSubcategoryIds: required.map((id) => new Types.ObjectId(id)),
+		allowedSubcategoryIds: allowed.map((id) => new Types.ObjectId(id)),
+		combinations,
+	};
+	const ids = ruleSubcategoryIds(normalized);
+	if (ids.length === 0) throw new Error("KIT-EMPTY-RULE");
+
+	const found = await CategoryModel.countDocuments({
+		_id: { $in: ids },
+		isActive: true,
+		parent_id: { $ne: null },
+	});
+	if (found !== ids.length) throw new Error("KIT-INVALID-SUBCATEGORY");
+	return normalized;
+}
+
 function normalizeIds(value: unknown): string[] {
 	if (!Array.isArray(value)) return [];
 	return value.map((item) => typeof item === "object" && item !== null && "_id" in item
@@ -47,6 +99,48 @@ function normalizeIds(value: unknown): string[] {
 }
 
 export const kitUseCases = {
+	// Public: active kit rules (Page/Kit). Admins can include the inactive ones.
+	list: async (includeInactive = false) => {
+		return await KitModel.find(includeInactive ? {} : { active: true }).sort({ name: 1 }).populate(POPULATE);
+	},
+
+	getById: async (id: string, canSeeInactive = false) => {
+		if (!isValidObjectId(id)) throw new Error("KIT-NOT-FOUND");
+		const kit = await KitModel.findById(id).populate(POPULATE);
+		if (!kit || (!kit.active && !canSeeInactive)) throw new Error("KIT-NOT-FOUND");
+		return kit;
+	},
+
+	create: async (input: Required<Pick<KitInput, "name" | "compatibility">> & KitInput) => {
+		const kit = await KitModel.create({
+			name: input.name,
+			active: input.active ?? true,
+			compatibility: await normalizeRule(input.compatibility),
+		});
+		return await KitModel.findById(kit._id).populate(POPULATE);
+	},
+
+	update: async (id: string, input: KitInput) => {
+		if (!isValidObjectId(id)) throw new Error("KIT-NOT-FOUND");
+		const changes: Partial<Kit> = {};
+		if (input.name !== undefined) changes.name = input.name;
+		if (input.active !== undefined) changes.active = input.active;
+		if (input.compatibility !== undefined) changes.compatibility = await normalizeRule(input.compatibility);
+		const kit = await KitModel.findByIdAndUpdate(id, changes, { new: true, runValidators: true }).populate(
+			POPULATE,
+		);
+		if (!kit) throw new Error("KIT-NOT-FOUND");
+		return kit;
+	},
+
+	// Soft delete: orders keep a snapshot that points to the kit.
+	deactivate: async (id: string) => {
+		if (!isValidObjectId(id)) throw new Error("KIT-NOT-FOUND");
+		const kit = await KitModel.findByIdAndUpdate(id, { active: false }, { new: true });
+		if (!kit) throw new Error("KIT-NOT-FOUND");
+		return kit;
+	},
+
 	validate: async (input: RequestedKit): Promise<ValidationResult> => {
 		const errors: ValidationError[] = [];
 		const kitQuantity = input.quantity ?? 1;
@@ -96,10 +190,8 @@ export const kitUseCases = {
 			}
 			currency ??= product.currency;
 
-			const rawProduct = product as typeof product & { subcategory_id?: Types.ObjectId | null };
-			const subcategoryId = rawProduct.subcategory_id
-				? String(rawProduct.subcategory_id)
-				: String(product.category_id);
+			// category_id comes populated ({ _id, name }): read its id, not the object.
+			const subcategoryId = productSubcategoryId(product) as string;
 			subcategoryIds.add(subcategoryId);
 
 			components.push({
