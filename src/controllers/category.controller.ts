@@ -7,7 +7,7 @@ const isAdmin = (req: Request) => Boolean(req.user && ADMIN_ROLES.includes(req.u
 
 function pickCategoryFields(body: Record<string, unknown>) {
   const fields: Record<string, unknown> = {};
-  for (const key of ["name", "description", "isActive"]) {
+  for (const key of ["name", "description", "isActive", "parent_id", "subcategories"]) {
     if (body[key] !== undefined) fields[key] = body[key];
   }
   return fields;

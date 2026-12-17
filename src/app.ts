@@ -11,6 +11,7 @@ import { couponRouter } from "./routes/coupon.router.js";
 import { productRouter } from "./routes/product.router.js";
 import { userRouter } from "./routes/user.router.js";
 import { zoneRouter } from "./routes/zone.router.js";
+import { kitRouter } from "./routes/kit.router.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -25,7 +26,7 @@ const allowedOrigins = new Set(
 // Vercel sits behind a proxy; needed so the rate limiter sees the real client IP.
 app.set("trust proxy", 1);
 app.use(helmet());
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 app.use(
 	cors({
@@ -63,5 +64,6 @@ app.use("/api/orders", orderRouter);
 app.use("/api/users", userRouter);
 app.use("/api/zones", zoneRouter);
 app.use("/api/contact", contactRouter);
+app.use("/api/kits", kitRouter);
 app.use(errorHandler);
 export default app;

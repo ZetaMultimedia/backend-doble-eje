@@ -1,9 +1,11 @@
-import { model, Schema } from "mongoose";
+import { model, Schema, Types } from "mongoose";
 
 interface Category {
 	name: string;
 	description: string;
 	isActive: boolean;
+	parent_id?: Types.ObjectId | null;
+	subcategories: Types.ObjectId[];
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -20,6 +22,8 @@ const categorySchema = new Schema<Category>(
 			required: false,
 			default: "",
 		},
+			parent_id: { type: Schema.Types.ObjectId, ref: "Category", default: null },
+			subcategories: { type: [{ type: Schema.Types.ObjectId, ref: "Category" }], default: [] },
 		isActive: {
 			type: Boolean,
 			required: true,

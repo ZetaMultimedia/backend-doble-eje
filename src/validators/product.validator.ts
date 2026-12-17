@@ -63,6 +63,10 @@ function productFields(optional: boolean) {
 			.withMessage("El stock debe ser un entero mayor o igual a 0")
 			.toInt(),
 		field("category_id").isMongoId().withMessage("Categoría inválida"),
+		field("subcategory_id")
+			.optional()
+			.isMongoId()
+			.withMessage("Sub-categoría inválida"),
 		body("currency")
 			.optional()
 			.isIn(Object.values(CURRENCY))
