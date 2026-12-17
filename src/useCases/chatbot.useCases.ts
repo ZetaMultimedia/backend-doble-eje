@@ -1,3 +1,6 @@
+import { buildChatbotContext } from "../services/chatbot-context.service.js";
+import { generateChatbotReply } from "../services/groq.service.js";
+
 interface ChatbotInput {
 	message: string;
 }
@@ -5,11 +8,9 @@ interface ChatbotInput {
 const chatbotUseCases = {
 	reply: async ({ message }: ChatbotInput) => {
 		const normalized = message.trim();
-		return {
-			reply:
-				"Hola, soy el asistente de Doble Eje. Por el momento no puedo responder consultas personalizadas. Escribinos por la página de contacto y te ayudamos a la brevedad.",
-			receivedLength: normalized.length,
-		};
+		const context = await buildChatbotContext();
+		const reply = await generateChatbotReply(normalized, context);
+		return { reply, receivedLength: normalized.length };
 	},
 };
 
