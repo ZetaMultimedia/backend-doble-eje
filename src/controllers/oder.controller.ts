@@ -5,6 +5,7 @@ const ERRORS: Record<string, [number, string]> = {
 	"PRODUCT-NOT-AVAILABLE": [400, "Producto no disponible"],
 	"INSUFFICIENT-STOCK": [400, "Stock insuficiente"],
 	"MIXED-CURRENCIES": [400, "Todos los productos deben tener la misma moneda"],
+	"KIT-VALIDATION": [400, "El kit no cumple las reglas de compatibilidad"],
 	"ORDER-NOT-FOUND": [404, "Orden no encontrada"],
 	"INVALID-TRANSITION": [409, "El pedido no puede pasar a ese estado"],
 	"CUSTOMER-NOT-FOUND": [400, "No hay un cliente con ese email"],
@@ -42,7 +43,7 @@ export const orderControllers = {
 	},
 	create: async (req: Request, res: Response) => {
 		try {
-			const order = await orderUseCases.create(req.user!.id, req.body.items);
+			const order = await orderUseCases.create(req.user!.id, req.body.items ?? [], req.body.kits);
 			res.status(201).json(order);
 		} catch (error) {
 			if (error instanceof Error && error.message === "PRODUCT-NOT-AVAILABLE") {
@@ -54,6 +55,13 @@ export const orderControllers = {
 			if (error instanceof Error && error.message === "MIXED-CURRENCIES") {
 				return res.status(400).json({
 					message: "Todos los productos deben tener la misma moneda",
+				});
+			}
+			if (error instanceof Error && error.message === "KIT-VALIDATION") {
+				return res.status(400).json({
+					valid: false,
+					message: "El kit no cumple las reglas de compatibilidad",
+					errors: [{ code: "KIT-VALIDATION", message: "Validá los componentes y las subcategorías requeridas" }],
 				});
 			}
 			return res.status(500).json({ message: error });

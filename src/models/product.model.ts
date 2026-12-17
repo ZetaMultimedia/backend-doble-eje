@@ -18,6 +18,7 @@ interface Product {
 	stock: number;
 	active: boolean;
 	category_id: Types.ObjectId;
+	subcategory_id?: Types.ObjectId | null;
 	createdBy_id: Types.ObjectId;
 	images: ProductImage[];
 	createdAt: Date;
@@ -71,6 +72,12 @@ const productSchema = new Schema<Product>(
 		category_id: {
 			type: Schema.Types.ObjectId,
 			required: true,
+			ref: "Category",
+		},
+		subcategory_id: {
+			type: Schema.Types.ObjectId,
+			required: false,
+			default: null,
 			ref: "Category",
 		},
 		createdBy_id: {

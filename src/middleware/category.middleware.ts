@@ -3,7 +3,7 @@ import { body, param, query } from "express-validator";
 const NAME_MIN = 2;
 const NAME_MAX = 50;
 const DESCRIPTION_MAX = 255;
-const ALLOWED_FIELDS = ["name", "description", "isActive"];
+const ALLOWED_FIELDS = ["name", "description", "isActive", "parent_id", "subcategories"];
 
 
 const categoryIdValidator = param("id")
@@ -43,6 +43,16 @@ const isActiveValidator = body("isActive")
   .isBoolean({ strict: true })
   .withMessage("El campo isActive debe ser true o false");
 
+const parentValidator = body("parent_id")
+  .optional({ values: "null" })
+  .isMongoId()
+  .withMessage("El parent_id no es válido");
+
+const subcategoriesValidator = body("subcategories")
+  .optional()
+  .isArray({ max: 100 })
+  .withMessage("subcategories debe ser una lista");
+
 const listCategoriesValidator = [
   query("includeInactive")
     .optional()
@@ -54,6 +64,8 @@ const createCategoryValidator = [
   nameValidator(true),
   descriptionValidator,
   isActiveValidator,
+  parentValidator,
+  subcategoriesValidator,
 ];
 
 const updateCategoryValidator = [
@@ -61,6 +73,8 @@ const updateCategoryValidator = [
   nameValidator(false),
   descriptionValidator,
   isActiveValidator,
+  parentValidator,
+  subcategoriesValidator,
   body().custom((value) => {
     const hasSomeField =
       value &&
