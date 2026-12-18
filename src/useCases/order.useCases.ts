@@ -162,6 +162,7 @@ export const orderUseCases = {
 				couponRedeemed = true;
 			}
 			const discount = coupon?.discount ?? 0;
+			const paymentMethod = orderExtra.payment_method ?? PAYMENT_METHOD.CASH;
 			return await orderServices.create({
 				user_id: new Types.ObjectId(userId),
 				items,
@@ -175,7 +176,9 @@ export const orderUseCases = {
 				...orderExtra,
 				// Cash is the default flow. Either way the payment starts pending
 				// until an admin confirms it.
-				payment_method: orderExtra.payment_method ?? PAYMENT_METHOD.CASH,
+				payment_method: paymentMethod,
+				// Metrics and coupon impact still read cash_payment.
+				cash_payment: paymentMethod === PAYMENT_METHOD.CASH,
 				payment_status: PAYMENT_STATUS.PENDING,
 			});
 		} catch (error) {

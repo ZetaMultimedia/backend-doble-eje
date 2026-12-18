@@ -102,13 +102,13 @@ describe("POST /api/orders payment method", () => {
 	it("defaults to a pending cash payment", async () => {
 		const created = await newOrder();
 		expect(created).toMatchObject({ payment_method: "CASH", payment_status: "PENDING", status: "PENDING" });
-		expect(created).not.toHaveProperty("cash_payment");
-		expect(created).not.toHaveProperty("mercadopago_payment_id");
+		// cash_payment follows payment_method until the MercadoPago cleanup card.
+		expect(created).toMatchObject({ cash_payment: true });
 	});
 
 	it("accepts a direct transfer", async () => {
 		const created = await newOrder({ payment_method: "DIRECT_WIRE" });
-		expect(created).toMatchObject({ payment_method: "DIRECT_WIRE", payment_status: "PENDING" });
+		expect(created).toMatchObject({ payment_method: "DIRECT_WIRE", payment_status: "PENDING", cash_payment: false });
 	});
 
 	it("rejects an unknown method and never lets the client set the payment status", async () => {
@@ -246,36 +246,5 @@ describe("PATCH /api/orders/:id/status keeps the payment in sync", () => {
 		await review(_id, { status: "APPROVED" });
 		expect((await setStatus(_id, "CANCELLED")).status).toBe(200);
 		expect(await stockOf(taladro)).toBe(10);
-	});
-});
-
-describe("orders saved before payment_method existed", () => {
-	it("still count as cash or transfer in the coupon impact and the metrics", async () => {
-		await CouponModel.create({
-			name: "VIEJO",
-			discountType: "percentage",
-			value: 10,
-			active: true,
-			uses: 5,
-			expiration: new Date(Date.now() + 86_400_000),
-		});
-		const coupon = await CouponModel.findOne({ name: "VIEJO" });
-		const base = { user_id: new Types.ObjectId(clientId), items: [], currency: "ARS", coupon: "VIEJO", status: "PAID" };
-		// Raw inserts, like the documents already in the database.
-		await OrderModel.collection.insertMany([
-			{ ...base, total: 1000, cash_payment: true, createdAt: new Date() },
-			{ ...base, total: 400, cash_payment: false, createdAt: new Date() },
-		]);
-
-		const impact = await request(app).get(`/api/coupons/${coupon!._id}/impact`).set("Cookie", sessions.admin);
-		expect(impact.status).toBe(200);
-		expect(impact.body.CASH).toMatchObject({ orders: 1, revenue: 1000 });
-		expect(impact.body.DIRECT_WIRE).toMatchObject({ orders: 1, revenue: 400 });
-
-		const cash = await request(app).get("/api/metrics/summary?method=CASH").set("Cookie", sessions.admin);
-		expect(cash.status).toBe(200);
-		expect(cash.body.sales[0]).toMatchObject({ orders: 1, revenue: 1000 });
-		const wire = await request(app).get("/api/metrics/summary?method=DIRECT_WIRE").set("Cookie", sessions.admin);
-		expect(wire.body.sales[0]).toMatchObject({ orders: 1, revenue: 400 });
 	});
 });

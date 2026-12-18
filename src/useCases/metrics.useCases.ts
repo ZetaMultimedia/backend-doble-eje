@@ -1,7 +1,6 @@
 import { Types } from "mongoose";
 import { ORDER_STATUS } from "../models/order.model.js";
 import { metricsServices, OrderMatch } from "../services/metrics.service.js";
-import { paymentMethodFilter } from "../utils/payment.js";
 
 interface MetricsFilters {
 	from?: string;
@@ -51,7 +50,7 @@ async function buildMatch(filters: MetricsFilters): Promise<OrderMatch> {
 	}
 	if (customer) match.user_id = new Types.ObjectId(customer);
 	if (product) match["items.product_id"] = new Types.ObjectId(product);
-	if (method) match.$or = paymentMethodFilter(method) as OrderMatch[];
+	if (method) match.cash_payment = method === "CASH" ? true : { $ne: true };
 	if (status) match.status = { $in: ORDER_STATUSES_BY_PAYMENT[status] };
 	if (zone) {
 		const entry = (await ordersByZone()).find((item) => String(item.zone._id) === zone);

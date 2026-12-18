@@ -207,9 +207,9 @@ describe("kits, sub-categorías e impacto", () => {
 		const coupon = (await create(validBody({ name: "IMPACTO" }))).body;
 		const base = { user_id: new mongoose.Types.ObjectId(), items: [], currency: "ARS", coupon: "IMPACTO" };
 		await OrderModel.create([
-			{ ...base, total: 1000, payment_method: "CASH", status: "PAID" },
-			{ ...base, total: 500, payment_method: "DIRECT_WIRE", status: "PAID" },
-			{ ...base, total: 700, payment_method: "DIRECT_WIRE", status: "CANCELLED" },
+			{ ...base, total: 1000, cash_payment: true, status: "PAID" },
+			{ ...base, total: 500, cash_payment: false, status: "PAID" },
+			{ ...base, total: 700, cash_payment: false, status: "CANCELLED" },
 		]);
 		const res = await request(app).get(`${BASE}/${coupon._id}/impact`).set("Cookie", sessions.admin);
 		expect(res.status).toBe(200);

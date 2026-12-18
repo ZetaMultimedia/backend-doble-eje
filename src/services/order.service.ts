@@ -1,7 +1,8 @@
-import { Types, UpdateQuery } from "mongoose";
+import { HydratedDocument, QueryFilter, Types, UpdateQuery } from "mongoose";
 import { Order, ORDER_STATUS, OrderModel, PAYMENT_STATUS } from "../models/order.model.js";
 
-type NewOrder = Omit<Order, "payment_status" | "createdAt" | "updatedAt"> & {
+type NewOrder = Omit<Order, "cash_payment" | "payment_status" | "createdAt" | "updatedAt"> & {
+	cash_payment?: boolean;
 	payment_status?: PAYMENT_STATUS;
 };
 
@@ -84,6 +85,27 @@ export const orderServices = {
 		return await OrderModel.findOneAndUpdate(
 			{ _id: new Types.ObjectId(id), status: ORDER_STATUS.PENDING, payment_status: paymentStatusFilter(from) },
 			update,
+			{ new: true },
+		);
+	},
+	savePreference: async (id: string, preferenceId: string) => {
+		return await OrderModel.findByIdAndUpdate(
+			id,
+			{ mercadopago_preference_id: preferenceId },
+			{ new: true },
+		);
+	},
+	markAsPaid: async (
+		id: string,
+		paymentId: string,
+	): Promise<HydratedDocument<Order> | null> => {
+		const filter: QueryFilter<Order> = {
+			_id: new Types.ObjectId(id),
+			status: ORDER_STATUS.PENDING,
+		};
+		return await OrderModel.findOneAndUpdate(
+			filter,
+			{ status: ORDER_STATUS.PAID, mercadopago_payment_id: paymentId },
 			{ new: true },
 		);
 	},

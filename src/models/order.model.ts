@@ -77,6 +77,11 @@ interface Order {
 	currency: CURRENCY;
 	coupon?: string;
 	status: ORDER_STATUS;
+	// Kept in sync with payment_method until the MercadoPago cleanup card
+	// (metrics and coupon impact still read it).
+	cash_payment: boolean;
+	mercadopago_preference_id?: string;
+	mercadopago_payment_id?: string;
 	payment_method: PAYMENT_METHOD;
 	payment_status: PAYMENT_STATUS;
 	payment_rejection_reason?: string;
@@ -133,6 +138,9 @@ const orderSchema = new Schema<Order>(
 			default: ORDER_STATUS.PENDING,
 			required: true,
 		},
+		cash_payment: { type: Boolean, default: false, required: true },
+		mercadopago_preference_id: { type: String },
+		mercadopago_payment_id: { type: String },
 		payment_method: {
 			type: String,
 			enum: Object.values(PAYMENT_METHOD),

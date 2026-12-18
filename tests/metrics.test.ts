@@ -45,9 +45,9 @@ beforeAll(async () => {
 
 	const productId = new mongoose.Types.ObjectId();
 	const item = { product_id: productId, name: "Rueda", unit_price: 100, quantity: 2, subtotal: 200 };
-	const base = { user_id: clientId, items: [item], total: 200, currency: "ARS", payment_method: "DIRECT_WIRE" };
+	const base = { user_id: clientId, items: [item], total: 200, currency: "ARS" };
 	const [paid] = await OrderModel.create([
-		{ ...base, status: "PAID", payment_method: "CASH", coupon: "VERANO" },
+		{ ...base, status: "PAID", cash_payment: true, coupon: "VERANO" },
 		{ ...base, status: "PAID", kits: [{ quantity: 1, currency: "ARS", total: 200, components: [item] }] },
 		{ ...base, status: "PENDING" },
 		{ ...base, status: "CANCELLED" },
