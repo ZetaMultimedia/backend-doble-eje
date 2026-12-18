@@ -35,6 +35,9 @@ interface OrderEvent {
 interface Order {
 	user_id: Types.ObjectId;
 	items: OrderItem[];
+	// Before the coupon discount. Older orders don't have it (total = subtotal).
+	subtotal?: number;
+	discount?: number;
 	total: number;
 	currency: CURRENCY;
 	coupon?: string;
@@ -78,6 +81,8 @@ const orderSchema = new Schema<Order>(
 	{
 		user_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
 		items: { type: [orderItemSchema], required: true },
+		subtotal: { type: Number, min: 0 },
+		discount: { type: Number, min: 0, default: 0 },
 		total: { type: Number, required: true },
 		currency: {
 			type: String,

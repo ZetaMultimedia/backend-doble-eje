@@ -28,6 +28,13 @@ export const couponServices = {
 		};
 		return CouponModel.findOneAndUpdate(filter, { $inc: { usedCount: 1 } }, { new: true });
 	},
+	// Devuelve un uso (pedido cancelado o que no se pudo crear). Nunca baja de 0.
+	release: async (code: string) =>
+		CouponModel.findOneAndUpdate(
+			{ name: code.trim().toUpperCase(), usedCount: { $gt: 0 } },
+			{ $inc: { usedCount: -1 } },
+			{ new: true },
+		),
 	// Pedidos que usaron el cupón, agrupados por método de pago y estado.
 	// Hoy el pedido solo guarda cash_payment: efectivo = CASH, el resto = transferencia
 	// directa (DIRECT_WIRE), porque el flujo ya no depende de MercadoPago.
@@ -42,4 +49,4 @@ export const couponServices = {
 				},
 			},
 		]),
-};
+};
