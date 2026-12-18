@@ -2,7 +2,7 @@
 
 ## Configuración y despliegue
 
-Copiar `.env.example` a `.env` para development, a `.env.staging` para staging y a `.env.production` para production. No incluir secretos reales ni dejar credenciales en los ejemplos.
+Copiar `.env.example` a `.env` para development, a `.env.staging` para staging y a `.env.production` para production. Al copiarlo para staging o production, reemplazar los valores de development por los del ambiente correspondiente; en `.env.example` esos ejemplos están comentados. No incluir secretos reales ni dejar credenciales en los ejemplos.
 
 Variables usadas:
 
