@@ -7,7 +7,7 @@ enum ORDER_STATUS {
 	CANCELLED = "CANCELLED",
 }
 
-// 52 - endpoint/payment. No MercadoPago: cash first, or a direct transfer.
+// 52 - endpoint/payment: cash first, or a direct transfer.
 enum PAYMENT_METHOD {
 	CASH = "CASH",
 	DIRECT_WIRE = "DIRECT_WIRE",
