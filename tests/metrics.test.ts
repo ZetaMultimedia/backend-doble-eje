@@ -83,12 +83,24 @@ describe("GET /api/metrics", () => {
 		expect(body.sales).toEqual([{ currency: "ARS", orders: 2, revenue: 400, averageTicket: 200, units: 4 }]);
 		expect(body.reservations).toEqual({ orders: 1, units: 2 });
 		expect(body.payments).toHaveLength(4);
-		expect(body.coupons).toEqual([{ code: "VERANO", paymentMethod: "CASH", currency: "ARS", orders: 1, revenue: 200 }]);
-	});
+		expect(body.coupons).toEqual([{ code: "VERANO", paymentMethod: "CASH", currency: "ARS", orders: 1, revenue: 200, discount: 0 }]);
 
 	it("never turns a pending order into a sale through filters", async () => {
 		const { body } = await get("summary?status=PENDING");
 		expect(body.sales).toEqual([]);
+	});
+    it("does not count a sent receipt as a sale", async () => {
+		const { OrderModel } = await import("../src/models/order.model");
+		await OrderModel.collection.updateOne({ status: "PENDING" }, { $set: { payment_status: "RECEIPT_SENT" } });
+		const { body } = await get("summary?status=RECEIPT_SENT");
+		expect(body.payments).toMatchObject([{ paymentStatus: "RECEIPT_SENT", orders: 1 }]);
+		expect(body.sales).toEqual([]);
+	});
+
+	it("filters by kit", async () => {
+		const { body } = await get(`products?kit=${new mongoose.Types.ObjectId()}`);
+		expect(body.kits).toEqual([]);
+		expect(body.products).toEqual([]);
 	});
 
 	it("filters by method, zone and period", async () => {

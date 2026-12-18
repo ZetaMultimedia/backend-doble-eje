@@ -18,14 +18,28 @@ function createAuthRateLimiter(limit = Number(process.env.AUTH_RATE_LIMIT_MAX) |
 }
 
 // Limits spam on the public contact form: a few inquiries per hour per IP.
-function createContactRateLimiter(limit = Number(process.env.CONTACT_RATE_LIMIT_MAX) || 5) {
+function createContactRateLimiter(limit = Number(process.env.CONTACT_RATE_LIMIT_MAX) || 20) {
+	return rateLimit({
+		windowMs: ONE_HOUR,
+		limit,
+		standardHeaders: "draft-8",
+		legacyHeaders: false,
+		skipFailedRequests: true,
+		message: {
+			message: "Enviaste demasiadas consultas. Probá de nuevo más tarde.",
+		},
+	});
+}
+
+// Limits automated abuse on the public chatbot: a few messages per hour per IP.
+function createChatbotRateLimiter(limit = Number(process.env.CHATBOT_RATE_LIMIT_MAX) || 20) {
 	return rateLimit({
 		windowMs: ONE_HOUR,
 		limit,
 		standardHeaders: "draft-8",
 		legacyHeaders: false,
 		message: {
-			message: "Enviaste demasiadas consultas. Probá de nuevo más tarde.",
+			message: "Enviaste demasiados mensajes. Probá de nuevo más tarde.",
 		},
 	});
 }
@@ -43,4 +57,4 @@ function createKitRateLimiter(limit = Number(process.env.KIT_RATE_LIMIT_MAX) || 
 	});
 }
 
-export { createAuthRateLimiter, createContactRateLimiter, createKitRateLimiter };
+export { createAuthRateLimiter, createChatbotRateLimiter, createContactRateLimiter, createKitRateLimiter };

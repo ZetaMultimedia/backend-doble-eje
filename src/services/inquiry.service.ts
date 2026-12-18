@@ -2,7 +2,7 @@ import { QueryFilter } from "mongoose";
 import { Inquiry, InquiryModel } from "../models/inquiry.model.js";
 
 type NewInquiry = Omit<Inquiry, "status" | "notes" | "createdAt" | "updatedAt">;
-type InquiryChanges = Partial<Pick<Inquiry, "status" | "notes">>;
+type InquiryChanges = Partial<Pick<Inquiry, "status" | "notes">> & { scheduledVisitAt?: Date | null };
 
 interface ListOptions {
 	filter: QueryFilter<Inquiry>;
@@ -25,7 +25,19 @@ export const inquiryServices = {
 		return await InquiryModel.findById(id);
 	},
 	update: async (id: string, changes: InquiryChanges) => {
-		return await InquiryModel.findByIdAndUpdate(id, changes, {
+		const { scheduledVisitAt, ...rest } = changes;
+		const $set: Record<string, unknown> = { ...rest };
+		const update: Record<string, unknown> = {};
+
+		if (scheduledVisitAt === null) {
+			update.$unset = { scheduledVisitAt: 1 };
+		} else if (scheduledVisitAt !== undefined) {
+			$set.scheduledVisitAt = scheduledVisitAt;
+		}
+
+		if (Object.keys($set).length > 0) update.$set = $set;
+
+		return await InquiryModel.findByIdAndUpdate(id, update, {
 			new: true,
 			runValidators: true,
 		});
