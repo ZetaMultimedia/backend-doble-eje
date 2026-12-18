@@ -18,12 +18,13 @@ function createAuthRateLimiter(limit = Number(process.env.AUTH_RATE_LIMIT_MAX) |
 }
 
 // Limits spam on the public contact form: a few inquiries per hour per IP.
-function createContactRateLimiter(limit = Number(process.env.CONTACT_RATE_LIMIT_MAX) || 5) {
+function createContactRateLimiter(limit = Number(process.env.CONTACT_RATE_LIMIT_MAX) || 20) {
 	return rateLimit({
 		windowMs: ONE_HOUR,
 		limit,
 		standardHeaders: "draft-8",
 		legacyHeaders: false,
+		skipFailedRequests: true,
 		message: {
 			message: "Enviaste demasiadas consultas. Probá de nuevo más tarde.",
 		},

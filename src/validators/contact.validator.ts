@@ -9,8 +9,9 @@ const text = (field: string) => body(field).isString().trim().stripLow(true);
 
 function isTodayOrLater(value: Date) {
 	const today = new Date();
-	today.setHours(0, 0, 0, 0);
-	return value.getTime() >= today.getTime();
+	const todayDate = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+	const valueDate = Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+	return valueDate >= todayDate;
 }
 
 const createInquiryBody = [
