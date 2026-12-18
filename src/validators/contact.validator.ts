@@ -97,10 +97,18 @@ const updateInquiryBody = [
 		.isLength({ max: 1000 })
 		.withMessage("Las notas pueden tener hasta 1000 caracteres"),
 	body("scheduledVisitAt")
-		.optional()
-		.isISO8601({ strict: true })
-		.withMessage("La fecha programada debe tener un formato ISO 8601 válido")
-		.toDate(),
+		.custom((value) => {
+			if (value === undefined || value === null) return true;
+			const iso8601 = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+			if (typeof value !== "string" || !iso8601.test(value) || Number.isNaN(Date.parse(value))) {
+				throw new Error("La fecha programada debe tener un formato ISO 8601 válido");
+			}
+			return true;
+		})
+		.customSanitizer((value) => {
+			if (value === undefined || value === null) return value;
+			return new Date(value);
+		}),
 ];
 
 export { createInquiryBody, inquiryIdParam, listInquiriesQuery, updateInquiryBody };
