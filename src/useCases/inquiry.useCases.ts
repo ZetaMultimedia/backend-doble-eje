@@ -22,6 +22,7 @@ interface ListQuery {
 interface UpdateInput {
 	status?: INQUIRY_STATUS;
 	notes?: string;
+	scheduledVisitAt?: Date | null;
 }
 
 export const inquiryUseCases = {
@@ -62,6 +63,7 @@ export const inquiryUseCases = {
 		const allowed: UpdateInput = {};
 		if (changes.status !== undefined) allowed.status = changes.status;
 		if (changes.notes !== undefined) allowed.notes = changes.notes;
+		if (changes.scheduledVisitAt !== undefined) allowed.scheduledVisitAt = changes.scheduledVisitAt;
 		const inquiry = await inquiryServices.update(id, allowed);
 		if (!inquiry) throw new Error("INQUIRY-NOT-FOUND");
 		return inquiry;

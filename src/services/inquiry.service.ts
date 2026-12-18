@@ -2,7 +2,7 @@ import { QueryFilter } from "mongoose";
 import { Inquiry, InquiryModel } from "../models/inquiry.model.js";
 
 type NewInquiry = Omit<Inquiry, "status" | "notes" | "createdAt" | "updatedAt">;
-type InquiryChanges = Partial<Pick<Inquiry, "status" | "notes">>;
+type InquiryChanges = Partial<Pick<Inquiry, "status" | "notes">> & { scheduledVisitAt?: Date | null };
 
 interface ListOptions {
 	filter: QueryFilter<Inquiry>;

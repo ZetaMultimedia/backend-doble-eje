@@ -79,8 +79,11 @@ const listInquiriesQuery = [
 
 const updateInquiryBody = [
 	body().custom((value) => {
-		if (!value || (value.status === undefined && value.notes === undefined)) {
-			throw new Error("Enviá status o notes para actualizar la consulta");
+		if (
+			!value ||
+			(value.status === undefined && value.notes === undefined && value.scheduledVisitAt === undefined)
+		) {
+			throw new Error("Enviá status, notes o scheduledVisitAt para actualizar la consulta");
 		}
 		return true;
 	}),
@@ -92,6 +95,11 @@ const updateInquiryBody = [
 		.optional()
 		.isLength({ max: 1000 })
 		.withMessage("Las notas pueden tener hasta 1000 caracteres"),
+	body("scheduledVisitAt")
+		.optional()
+		.isISO8601({ strict: true })
+		.withMessage("La fecha programada debe tener un formato ISO 8601 válido")
+		.toDate(),
 ];
 
 export { createInquiryBody, inquiryIdParam, listInquiriesQuery, updateInquiryBody };

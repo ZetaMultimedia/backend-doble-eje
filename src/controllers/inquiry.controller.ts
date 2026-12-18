@@ -58,8 +58,12 @@ export const inquiryControllers = {
 	},
 	update: async (req: Request, res: Response) => {
 		try {
-			const { status, notes } = matchedData(req, { locations: ["body"] });
-			const inquiry = await inquiryUseCases.update(req.params.id as string, { status, notes });
+			const { status, notes, scheduledVisitAt } = matchedData(req, { locations: ["body"] });
+			const inquiry = await inquiryUseCases.update(req.params.id as string, {
+				status,
+				notes,
+				scheduledVisitAt,
+			});
 			return res.status(200).json(inquiry);
 		} catch (error) {
 			return handleError(res, error, "update inquiry");
