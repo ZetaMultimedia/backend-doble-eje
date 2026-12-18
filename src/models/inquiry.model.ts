@@ -23,6 +23,7 @@ interface Inquiry {
 	type: INQUIRY_TYPE;
 	preferredDate?: Date;
 	preferredTime?: string;
+	scheduledVisitAt?: Date;
 	message: string;
 	status: INQUIRY_STATUS;
 	notes: string;
@@ -43,6 +44,8 @@ const inquirySchema = new Schema<Inquiry>(
 		},
 		preferredDate: { type: Date },
 		preferredTime: { type: String, trim: true, maxlength: 50 },
+		// Confirmed visit date/time set by an admin (preferredDate/Time are the customer's original preference).
+		scheduledVisitAt: { type: Date },
 		message: { type: String, required: true, trim: true, maxlength: 1000 },
 		status: {
 			type: String,

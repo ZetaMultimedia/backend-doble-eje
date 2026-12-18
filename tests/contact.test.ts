@@ -11,6 +11,7 @@ interface StoredInquiry {
 	type: string;
 	preferredDate?: Date;
 	preferredTime?: string;
+	scheduledVisitAt?: Date;
 	message: string;
 	status: string;
 	notes: string;
@@ -72,7 +73,12 @@ vi.mock("../src/services/inquiry.service.js", () => ({
 		update: async (id: string, changes: Partial<StoredInquiry>) => {
 			const inquiry = db.inquiries.find((stored) => stored._id === id);
 			if (!inquiry) return null;
-			Object.assign(inquiry, changes);
+			const { scheduledVisitAt, ...rest } = changes as Partial<StoredInquiry> & {
+				scheduledVisitAt?: Date | null;
+			};
+			Object.assign(inquiry, rest);
+			if (scheduledVisitAt === null) delete inquiry.scheduledVisitAt;
+			else if (scheduledVisitAt !== undefined) inquiry.scheduledVisitAt = scheduledVisitAt;
 			return inquiry;
 		},
 	},
@@ -294,6 +300,69 @@ describe("Admin endpoints", () => {
 			.get("/api/contact?status=VISIT_SCHEDULED")
 			.set("Cookie", admin);
 		expect(filtered.body.total).toBe(1);
+	});
+
+	it("saves and updates the scheduled visit date", async () => {
+		await seed();
+		const admin = sessionFor(USER_ROLE.ADMIN);
+		const id = db.inquiries[1]._id;
+		const scheduledVisitAt = "2026-05-20T14:30:00.000Z";
+
+		const res = await request(app)
+			.patch(`/api/contact/${id}`)
+			.set("Cookie", admin)
+			.send({ scheduledVisitAt, status: "VISIT_SCHEDULED" });
+		expect(res.status).toBe(200);
+		expect(res.body.status).toBe("VISIT_SCHEDULED");
+		expect(new Date(res.body.scheduledVisitAt).toISOString()).toBe(scheduledVisitAt);
+		expect(db.inquiries.find((inquiry) => inquiry._id === id)?.scheduledVisitAt?.toISOString()).toBe(
+			scheduledVisitAt,
+		);
+
+		const updated = await request(app)
+			.patch(`/api/contact/${id}`)
+			.set("Cookie", admin)
+			.send({ scheduledVisitAt: "2026-05-21T10:00:00.000Z" });
+		expect(updated.status).toBe(200);
+		expect(new Date(updated.body.scheduledVisitAt).toISOString()).toBe("2026-05-21T10:00:00.000Z");
+	});
+
+	it("clears the scheduled visit date with null", async () => {
+		await seed();
+		const admin = sessionFor(USER_ROLE.ADMIN);
+		const id = db.inquiries[1]._id;
+
+		await request(app)
+			.patch(`/api/contact/${id}`)
+			.set("Cookie", admin)
+			.send({ scheduledVisitAt: "2026-05-20T14:30:00.000Z" });
+
+		const cleared = await request(app)
+			.patch(`/api/contact/${id}`)
+			.set("Cookie", admin)
+			.send({ scheduledVisitAt: null });
+
+		expect(cleared.status).toBe(200);
+		expect(cleared.body.scheduledVisitAt).toBeUndefined();
+		expect(db.inquiries.find((inquiry) => inquiry._id === id)?.scheduledVisitAt).toBeUndefined();
+
+		const found = await request(app).get(`/api/contact/${id}`).set("Cookie", admin);
+		expect(found.body.scheduledVisitAt).toBeUndefined();
+	});
+
+	it("rejects an invalid scheduled visit date", async () => {
+		await seed();
+		const admin = sessionFor(USER_ROLE.ADMIN);
+		const id = db.inquiries[0]._id;
+
+		const res = await request(app)
+			.patch(`/api/contact/${id}`)
+			.set("Cookie", admin)
+			.send({ scheduledVisitAt: "mañana a las 10" });
+
+		expect(res.status).toBe(400);
+		expect(fields(res)).toContain("scheduledVisitAt");
+		expect(db.inquiries[0].scheduledVisitAt).toBeUndefined();
 	});
 
 	it("rejects an invalid or empty update, and clients", async () => {

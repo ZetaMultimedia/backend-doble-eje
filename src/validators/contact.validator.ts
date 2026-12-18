@@ -9,8 +9,9 @@ const text = (field: string) => body(field).isString().trim().stripLow(true);
 
 function isTodayOrLater(value: Date) {
 	const today = new Date();
-	today.setHours(0, 0, 0, 0);
-	return value.getTime() >= today.getTime();
+	const todayDate = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+	const valueDate = Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+	return valueDate >= todayDate;
 }
 
 const createInquiryBody = [
@@ -79,8 +80,11 @@ const listInquiriesQuery = [
 
 const updateInquiryBody = [
 	body().custom((value) => {
-		if (!value || (value.status === undefined && value.notes === undefined)) {
-			throw new Error("Enviá status o notes para actualizar la consulta");
+		if (
+			!value ||
+			(value.status === undefined && value.notes === undefined && value.scheduledVisitAt === undefined)
+		) {
+			throw new Error("Enviá status, notes o scheduledVisitAt para actualizar la consulta");
 		}
 		return true;
 	}),
@@ -92,6 +96,19 @@ const updateInquiryBody = [
 		.optional()
 		.isLength({ max: 1000 })
 		.withMessage("Las notas pueden tener hasta 1000 caracteres"),
+	body("scheduledVisitAt")
+		.custom((value) => {
+			if (value === undefined || value === null) return true;
+			const iso8601 = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+			if (typeof value !== "string" || !iso8601.test(value) || Number.isNaN(Date.parse(value))) {
+				throw new Error("La fecha programada debe tener un formato ISO 8601 válido");
+			}
+			return true;
+		})
+		.customSanitizer((value) => {
+			if (value === undefined || value === null) return value;
+			return new Date(value);
+		}),
 ];
 
 export { createInquiryBody, inquiryIdParam, listInquiriesQuery, updateInquiryBody };
