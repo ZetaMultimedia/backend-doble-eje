@@ -33,6 +33,18 @@ function validateOrder(req: Request, res: Response, next: NextFunction) {
   if (invalidKit) {
     return res.status(400).json({ valid: false, message: "Kit o componentes inválidos" });
   }
+  const coupon = req.body.coupon;
+  if (coupon !== undefined && coupon !== null && coupon !== "") {
+    if (typeof coupon !== "string" || coupon.trim().length === 0 || coupon.trim().length > 40) {
+      return res.status(400).json({
+        message: "Datos inválidos",
+        errors: [{ field: "coupon", message: "Código de cupón inválido" }],
+      });
+    }
+    req.body.coupon = coupon.trim();
+  } else {
+    delete req.body.coupon;
+  }
   next();
 }
 

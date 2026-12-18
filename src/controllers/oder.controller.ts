@@ -9,11 +9,28 @@ const ERRORS: Record<string, [number, string]> = {
 	"ORDER-NOT-FOUND": [404, "Orden no encontrada"],
 	"INVALID-TRANSITION": [409, "El pedido no puede pasar a ese estado"],
 	"CUSTOMER-NOT-FOUND": [400, "No hay un cliente con ese email"],
+	// 45 - endpoint/coupons. An unknown code (or one of another customer) is
+	// a 400 here: the order is the request that failed, not the coupon.
+	"COUPON-NOT-FOUND": [400, "El cupón no existe"],
+	"COUPON-INACTIVE": [400, "El cupón no está activo"],
+	"COUPON-NOT-STARTED": [400, "El cupón todavía no está vigente"],
+	"COUPON-EXPIRED": [400, "El cupón está vencido"],
+	"COUPON-EXHAUSTED": [400, "El cupón alcanzó su límite de usos"],
+	"COUPON-MIN-AMOUNT": [400, "La compra no alcanza el monto mínimo del cupón"],
+	"COUPON-NOT-APPLICABLE": [400, "El cupón no aplica a los productos del carrito"],
 };
 
 function sendError(res: Response, error: unknown) {
-	const known = error instanceof Error ? ERRORS[error.message] : undefined;
-	const [status, message] = known ?? [500, "Error interno"];
+	const code = error instanceof Error ? error.message : "";
+	const known = ERRORS[code];
+	if (!known) {
+		console.error("Error en órdenes", error);
+		return res.status(500).json({ message: "Error interno" });
+	}
+	const [status, message] = known;
+	if (code.startsWith("COUPON-")) {
+		return res.status(status).json({ message, errors: [{ field: "coupon", message }] });
+	}
 	return res.status(status).json({ message });
 }
 export const orderControllers = {
@@ -43,7 +60,9 @@ export const orderControllers = {
 	},
 	create: async (req: Request, res: Response) => {
 		try {
-			const order = await orderUseCases.create(req.user!.id, req.body.items ?? [], req.body.kits);
+			const order = await orderUseCases.create(req.user!.id, req.body.items ?? [], req.body.kits ?? [], {
+				coupon: req.body.coupon,
+			});
 			res.status(201).json(order);
 		} catch (error) {
 			if (error instanceof Error && error.message === "PRODUCT-NOT-AVAILABLE") {
@@ -64,7 +83,7 @@ export const orderControllers = {
 					errors: [{ code: "KIT-VALIDATION", message: "Validá los componentes y las subcategorías requeridas" }],
 				});
 			}
-			return res.status(500).json({ message: error });
+			return sendError(res, error);
 		}
 	},
 	listMine: async (req: Request, res: Response) => {

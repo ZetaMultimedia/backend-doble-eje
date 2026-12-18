@@ -4,11 +4,18 @@ import { ADMIN_ROLES } from "../middleware/auth.middleware.js";
 import { USER_ROLE, UserModel } from "../models/user.model.js";
 import { orderServices } from "../services/order.service.js";
 import { productServices } from "../services/product.service.js";
+import { couponServices } from "../services/coupon.service.js";
+import { couponUseCases } from "./coupon.useCases.js";
 import { kitUseCases } from "./kit.useCases.js";
 import { KitOrderSnapshot } from "../models/order.model.js";
 import { CURRENCY } from "../models/product.model.js";
 
-type ManualData = Partial<Pick<Order, "source" | "customer_name" | "history">>;
+type ManualData = Partial<Pick<Order, "source" | "customer_name" | "history">> & {
+	// Coupon code typed by the customer. The discount is always computed here.
+	coupon?: string;
+};
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
 
 interface newOrderItem {
 	product_id: string;
@@ -94,27 +101,61 @@ export const orderUseCases = {
 			});
 		}
 
-		const total = items.reduce((sum, item) => sum + item.subtotal, 0);
-		const reserveStock = (
-			productServices as typeof productServices & {
-				reserveStock?: (id: string, quantity: number) => Promise<unknown>;
-			}
-		).reserveStock;
-		if (reserveStock) {
-			for (const [productId, quantity] of quantities) {
-				const reserved = await reserveStock(productId, quantity);
-				if (!reserved) throw new Error("INSUFFICIENT-STOCK");
-			}
+		const { coupon: couponCode, ...orderExtra } = extra;
+		const subtotal = round2(items.reduce((sum, item) => sum + item.subtotal, 0));
+
+		// 45 - endpoint/coupons: the discount comes from the coupon rules and the
+		// prices in the database, never from the frontend (same numbers as the
+		// cart's POST /api/coupons/validate).
+		let coupon: { code: string; discount: number } | null = null;
+		if (couponCode) {
+			const priced = await couponUseCases.validate({
+				code: couponCode,
+				userId,
+				items: requestedItems,
+				kits: requestedKits.map((kit) => ({ quantity: kit.quantity ?? 1, components: kit.components })),
+			});
+			coupon = { code: priced.code, discount: Math.min(round2(priced.discount), subtotal) };
 		}
-		return await orderServices.create({
-			user_id: new Types.ObjectId(userId),
-			items,
-			total,
-			currency: currency as CURRENCY,
-			status: ORDER_STATUS.PENDING,
-			kits,
-			...extra,
-		});
+
+		// Everything taken so far is given back if a later step fails, so a
+		// failed order never keeps stock or a coupon use.
+		const reserved: [string, number][] = [];
+		let couponRedeemed = false;
+		const rollback = async () => {
+			await Promise.all(reserved.map(([id, quantity]) => productServices.releaseStock(id, quantity)));
+			if (couponRedeemed && coupon) await couponServices.release(coupon.code);
+		};
+
+		try {
+			for (const [productId, quantity] of quantities) {
+				const ok = await productServices.reserveStock(productId, quantity);
+				if (!ok) throw new Error("INSUFFICIENT-STOCK");
+				reserved.push([productId, quantity]);
+			}
+			// One atomic update: two orders can't both take the last use.
+			if (coupon) {
+				const redeemed = await couponServices.redeem(coupon.code);
+				if (!redeemed) throw new Error("COUPON-EXHAUSTED");
+				couponRedeemed = true;
+			}
+			const discount = coupon?.discount ?? 0;
+			return await orderServices.create({
+				user_id: new Types.ObjectId(userId),
+				items,
+				subtotal,
+				discount,
+				total: round2(subtotal - discount),
+				currency: currency as CURRENCY,
+				coupon: coupon?.code,
+				status: ORDER_STATUS.PENDING,
+				kits,
+				...orderExtra,
+			});
+		} catch (error) {
+			await rollback();
+			throw error;
+		}
 	},
 		createManual: async (
 		adminId: string,
@@ -145,6 +186,10 @@ export const orderUseCases = {
 		if (!allowed.includes(status)) throw new Error("INVALID-TRANSITION");
 		const updated = await orderServices.changeStatus(id, order.status, status, adminId);
 		if (!updated) throw new Error("INVALID-TRANSITION");
+		// A cancelled order gives its coupon use back.
+		if (status === ORDER_STATUS.CANCELLED && updated.coupon) {
+			await couponServices.release(updated.coupon);
+		}
 		return updated;
 	},
 	listMine: async (userId: string) => {

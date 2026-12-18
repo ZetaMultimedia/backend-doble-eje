@@ -43,6 +43,10 @@ export const productServices = {
 			{ new: true },
 		);
 	},
+	// Undoes reserveStock when the order can't be completed.
+	releaseStock: async (id: string, quantity: number) => {
+		return await ProductModel.updateOne({ _id: id }, { $inc: { stock: quantity } });
+	},
 	reserveStock: async (id: string, quantity: number) => {
 		return await ProductModel.findOneAndUpdate(
 			{ _id: id, active: true, stock: { $gte: quantity } },
