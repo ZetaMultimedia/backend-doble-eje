@@ -1,5 +1,10 @@
 import { NextFunction, Request, Response } from "express";
 import { isValidObjectId } from "mongoose";
+import { PAYMENT_METHOD, PAYMENT_STATUS } from "../models/order.model.js";
+
+const PAYMENT_METHODS = Object.values(PAYMENT_METHOD) as string[];
+// Statuses an admin can set; RECEIPT_SENT comes from the receipt upload.
+const REVIEW_STATUSES: string[] = [PAYMENT_STATUS.IN_REVIEW, PAYMENT_STATUS.APPROVED, PAYMENT_STATUS.REJECTED];
 
 function validateOrder(req: Request, res: Response, next: NextFunction) {
   const items = req.body.items;
@@ -45,7 +50,36 @@ function validateOrder(req: Request, res: Response, next: NextFunction) {
   } else {
     delete req.body.coupon;
   }
+  const paymentMethod = req.body.payment_method;
+  if (paymentMethod !== undefined && paymentMethod !== null && paymentMethod !== "") {
+    if (!PAYMENT_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({
+        message: "Datos inválidos",
+        errors: [{ field: "payment_method", message: "El método de pago debe ser CASH o DIRECT_WIRE" }],
+      });
+    }
+  } else {
+    delete req.body.payment_method;
+  }
   next();
 }
 
-export { validateOrder };
+// PATCH /api/orders/:id/payment. Rejecting needs a reason the customer can read.
+function validatePaymentReview(req: Request, res: Response, next: NextFunction) {
+  const status = req.body?.status;
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : req.body?.reason;
+  const errors: { field: string; message: string }[] = [];
+  if (!REVIEW_STATUSES.includes(status)) {
+    errors.push({ field: "status", message: "El estado debe ser IN_REVIEW, APPROVED o REJECTED" });
+  }
+  if (reason !== undefined && reason !== null && reason !== "" && (typeof reason !== "string" || reason.length > 300)) {
+    errors.push({ field: "reason", message: "El motivo debe tener hasta 300 caracteres" });
+  } else if (status === PAYMENT_STATUS.REJECTED && (typeof reason !== "string" || reason.length < 3)) {
+    errors.push({ field: "reason", message: "Indicá el motivo del rechazo" });
+  }
+  if (errors.length > 0) return res.status(400).json({ message: "Datos inválidos", errors });
+  req.body = { status, ...(typeof reason === "string" && reason !== "" && { reason }) };
+  next();
+}
+
+export { validateOrder, validatePaymentReview };

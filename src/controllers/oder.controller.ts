@@ -8,6 +8,8 @@ const ERRORS: Record<string, [number, string]> = {
 	"KIT-VALIDATION": [400, "El kit no cumple las reglas de compatibilidad"],
 	"ORDER-NOT-FOUND": [404, "Orden no encontrada"],
 	"INVALID-TRANSITION": [409, "El pedido no puede pasar a ese estado"],
+	// 52 - endpoint/payment. Also what the second of two simultaneous reviews gets.
+	"INVALID-PAYMENT-TRANSITION": [409, "El pago no puede pasar a ese estado"],
 	"CUSTOMER-NOT-FOUND": [400, "No hay un cliente con ese email"],
 	// 45 - endpoint/coupons. An unknown code (or one of another customer) is
 	// a 400 here: the order is the request that failed, not the coupon.
@@ -36,11 +38,13 @@ function sendError(res: Response, error: unknown) {
 export const orderControllers = {
 		createManual: async (req: Request, res: Response) => {
 		try {
-			const { items, customer_email, customer_name } = req.body;
-			const order = await orderUseCases.createManual(req.user!.id, items, {
-				email: customer_email,
-				name: customer_name,
-			});
+			const { items, customer_email, customer_name, payment_method } = req.body;
+			const order = await orderUseCases.createManual(
+				req.user!.id,
+				items,
+				{ email: customer_email, name: customer_name },
+				payment_method,
+			);
 			res.status(201).json(order);
 		} catch (error) {
 			sendError(res, error);
@@ -58,10 +62,24 @@ export const orderControllers = {
 			sendError(res, error);
 		}
 	},
+	reviewPayment: async (req: Request, res: Response) => {
+		try {
+			const order = await orderUseCases.reviewPayment(
+				req.params.id as string,
+				req.body.status,
+				req.user!.id,
+				req.body.reason,
+			);
+			res.status(200).json(order);
+		} catch (error) {
+			sendError(res, error);
+		}
+	},
 	create: async (req: Request, res: Response) => {
 		try {
 			const order = await orderUseCases.create(req.user!.id, req.body.items ?? [], req.body.kits ?? [], {
 				coupon: req.body.coupon,
+				payment_method: req.body.payment_method,
 			});
 			res.status(201).json(order);
 		} catch (error) {

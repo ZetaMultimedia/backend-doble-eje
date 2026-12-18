@@ -5,15 +5,15 @@ import { Order, ORDER_STATUS, OrderModel } from "../models/order.model.js";
 import { ProductModel } from "../models/product.model.js";
 import { USER_ROLE, UserModel } from "../models/user.model.js";
 import { ZoneArea, ZoneModel } from "../models/zone.model.js";
+import { paymentMethodExpression } from "../utils/payment.js";
 
 type OrderMatch = QueryFilter<Order>;
 
 const TIMEZONE = "America/Argentina/Tucuman";
 
-// Hoy el pedido no guarda paymentMethod ni paymentStatus: se derivan de
-// cash_payment y status (igual que el impacto de cupones). Cuando exista la
-// tarjeta de pagos, solo hay que cambiar estas dos expresiones.
-const PAYMENT_METHOD = { $cond: ["$cash_payment", "CASH", "DIRECT_WIRE"] };
+// El método sale de payment_method (52 - endpoint/payment), con respaldo para
+// pedidos viejos. El estado se sigue derivando de status por ahora.
+const PAYMENT_METHOD = paymentMethodExpression;
 const PAYMENT_STATUS = {
 	$switch: {
 		branches: [

@@ -1,6 +1,7 @@
 import { QueryFilter } from "mongoose";
 import { Cupon, CouponModel } from "../models/coupon.model.js";
 import { OrderModel } from "../models/order.model.js";
+import { paymentMethodExpression } from "../utils/payment.js";
 
 type NewCoupon = Omit<Cupon, "usedCount" | "createdAt" | "updatedAt">;
 
@@ -36,14 +37,13 @@ export const couponServices = {
 			{ new: true },
 		),
 	// Pedidos que usaron el cupón, agrupados por método de pago y estado.
-	// Hoy el pedido solo guarda cash_payment: efectivo = CASH, el resto = transferencia
-	// directa (DIRECT_WIRE), porque el flujo ya no depende de MercadoPago.
+	// Efectivo = CASH, transferencia directa = DIRECT_WIRE (sin MercadoPago).
 	ordersByPayment: async (code: string) =>
 		OrderModel.aggregate<{ _id: { method: "CASH" | "DIRECT_WIRE"; status: string }; orders: number; revenue: number }>([
 			{ $match: { coupon: code.trim().toUpperCase() } },
 			{
 				$group: {
-					_id: { method: { $cond: ["$cash_payment", "CASH", "DIRECT_WIRE"] }, status: "$status" },
+					_id: { method: paymentMethodExpression, status: "$status" },
 					orders: { $sum: 1 },
 					revenue: { $sum: "$total" },
 				},

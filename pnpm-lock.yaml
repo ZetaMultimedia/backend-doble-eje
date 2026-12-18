@@ -227,9 +227,6 @@ importers:
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
-      mercadopago:
-        specifier: ^3.6.2
-        version: 3.6.2
       mongoose:
         specifier: ^9.13.2
         version: 9.13.2
@@ -1596,10 +1593,6 @@ packages:
 
   memory-pager@1.5.0:
     resolution: {integrity: sha512-ZS4Bp4r/Zoeq6+NLJpP+0Zzm0pR8whtGPf1XExKLJBAczGMnSi3It14OiNCStjQjM6NU1okjQGSxgEZN8eBYKg==}
-
-  mercadopago@3.6.2:
-    resolution: {integrity: sha512-GuNqZhO0Mp8juGmp6Hfq1CKmeyREoAAUmptaIbd7+SdSjySQ6gmq5aHXdDpeIhHGzlvPAXO964xrGQYGYLeD5Q==}
-    engines: {node: '>=18'}
 
   merge-descriptors@2.0.0:
     resolution: {integrity: sha512-Snk314V5ayFLhp3fkUREub6WtjBfPdCPY1Ln8/8munuLuiYhsABgBVWsozAG+MWMbVEvcdcpbi9R7ww22l9Q3g==}
@@ -3331,8 +3324,6 @@ snapshots:
   media-typer@1.1.1: {}
 
   memory-pager@1.5.0: {}
-
-  mercadopago@3.6.2: {}
 
   merge-descriptors@2.0.0: {}
 
