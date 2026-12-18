@@ -1,5 +1,5 @@
 import { isValidObjectId, Types } from "mongoose";
-import { ORDER_STATUS, Order, OrderItem } from "../models/order.model.js";
+import { ORDER_STATUS, Order, OrderItem, PAYMENT_METHOD, PAYMENT_STATUS } from "../models/order.model.js";
 import { ADMIN_ROLES } from "../middleware/auth.middleware.js";
 import { USER_ROLE, UserModel } from "../models/user.model.js";
 import { orderServices } from "../services/order.service.js";
@@ -10,12 +10,34 @@ import { kitUseCases } from "./kit.useCases.js";
 import { KitOrderSnapshot } from "../models/order.model.js";
 import { CURRENCY } from "../models/product.model.js";
 
-type ManualData = Partial<Pick<Order, "source" | "customer_name" | "history">> & {
+type ManualData = Partial<Pick<Order, "source" | "customer_name" | "history" | "payment_method">> & {
 	// Coupon code typed by the customer. The discount is always computed here.
 	coupon?: string;
 };
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
+
+// What an admin can do with each payment status. The customer moves it to
+// RECEIPT_SENT when uploading a receipt (53); APPROVED and CANCELLED are final.
+const PAYMENT_TRANSITIONS: Record<PAYMENT_STATUS, PAYMENT_STATUS[]> = {
+	PENDING: [PAYMENT_STATUS.APPROVED, PAYMENT_STATUS.REJECTED],
+	RECEIPT_SENT: [PAYMENT_STATUS.IN_REVIEW, PAYMENT_STATUS.APPROVED, PAYMENT_STATUS.REJECTED],
+	IN_REVIEW: [PAYMENT_STATUS.APPROVED, PAYMENT_STATUS.REJECTED],
+	REJECTED: [PAYMENT_STATUS.APPROVED],
+	APPROVED: [],
+	CANCELLED: [],
+};
+
+// Stock an order holds. items already include the components of its kits
+// (create() reserves one line per product), so kits aren't counted again.
+function reservedQuantities(order: Pick<Order, "items">) {
+	const quantities = new Map<string, number>();
+	for (const item of order.items) {
+		const id = String(item.product_id);
+		quantities.set(id, (quantities.get(id) ?? 0) + item.quantity);
+	}
+	return [...quantities];
+}
 
 interface newOrderItem {
 	product_id: string;
@@ -151,6 +173,10 @@ export const orderUseCases = {
 				status: ORDER_STATUS.PENDING,
 				kits,
 				...orderExtra,
+				// Cash is the default flow. Either way the payment starts pending
+				// until an admin confirms it.
+				payment_method: orderExtra.payment_method ?? PAYMENT_METHOD.CASH,
+				payment_status: PAYMENT_STATUS.PENDING,
 			});
 		} catch (error) {
 			await rollback();
@@ -161,6 +187,7 @@ export const orderUseCases = {
 		adminId: string,
 		items: newOrderItem[],
 		customer: { email?: string; name?: string },
+		paymentMethod?: PAYMENT_METHOD,
 	) => {
 		let ownerId = adminId;
 		if (customer.email) {
@@ -171,6 +198,7 @@ export const orderUseCases = {
 		return await orderUseCases.create(ownerId, items, [], {
 			source: "MANUAL",
 			customer_name: customer.name,
+			payment_method: paymentMethod,
 			history: [{ to: ORDER_STATUS.PENDING, by: new Types.ObjectId(adminId), at: new Date() }],
 		});
 	},
@@ -184,12 +212,36 @@ export const orderUseCases = {
 			CANCELLED: [],
 		}[order.status] as string[];
 		if (!allowed.includes(status)) throw new Error("INVALID-TRANSITION");
-		const updated = await orderServices.changeStatus(id, order.status, status, adminId);
+		const updated = await orderServices.changeStatus(
+			id,
+			order.status,
+			status,
+			adminId,
+			order.payment_status ?? PAYMENT_STATUS.PENDING,
+		);
 		if (!updated) throw new Error("INVALID-TRANSITION");
-		// A cancelled order gives its coupon use back.
-		if (status === ORDER_STATUS.CANCELLED && updated.coupon) {
-			await couponServices.release(updated.coupon);
+		// Only the request that changed the status gets here, so a cancelled
+		// order gives its stock and its coupon use back exactly once.
+		if (status === ORDER_STATUS.CANCELLED) {
+			await Promise.all(
+				reservedQuantities(updated).map(([productId, quantity]) => productServices.releaseStock(productId, quantity)),
+			);
+			if (updated.coupon) await couponServices.release(updated.coupon);
 		}
+		return updated;
+	},
+	// 52 - endpoint/payment: an admin reviews the payment of a pending order.
+	reviewPayment: async (id: string, status: PAYMENT_STATUS, adminId: string, reason?: string) => {
+		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
+		const order = await orderServices.getById(id);
+		if (!order) throw new Error("ORDER-NOT-FOUND");
+		const current = order.payment_status ?? PAYMENT_STATUS.PENDING;
+		if (order.status !== ORDER_STATUS.PENDING || !PAYMENT_TRANSITIONS[current].includes(status)) {
+			throw new Error("INVALID-PAYMENT-TRANSITION");
+		}
+		const updated = await orderServices.changePaymentStatus(id, current, status, adminId, reason);
+		// Someone else reviewed it in the meantime.
+		if (!updated) throw new Error("INVALID-PAYMENT-TRANSITION");
 		return updated;
 	},
 	listMine: async (userId: string) => {

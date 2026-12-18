@@ -7,6 +7,23 @@ enum ORDER_STATUS {
 	CANCELLED = "CANCELLED",
 }
 
+// 52 - endpoint/payment. No MercadoPago: cash first, or a direct transfer.
+enum PAYMENT_METHOD {
+	CASH = "CASH",
+	DIRECT_WIRE = "DIRECT_WIRE",
+}
+
+// Separate from the order status. APPROVED goes with order status PAID and
+// CANCELLED with a cancelled order; the rest only exist while it's PENDING.
+enum PAYMENT_STATUS {
+	PENDING = "PENDING",
+	RECEIPT_SENT = "RECEIPT_SENT",
+	IN_REVIEW = "IN_REVIEW",
+	APPROVED = "APPROVED",
+	REJECTED = "REJECTED",
+	CANCELLED = "CANCELLED",
+}
+
 interface OrderItem {
 	product_id: Types.ObjectId;
 	name: string;
@@ -32,6 +49,24 @@ interface OrderEvent {
 	at: Date;
 }
 
+interface PaymentEvent {
+	from?: PAYMENT_STATUS;
+	to: PAYMENT_STATUS;
+	by: Types.ObjectId;
+	at: Date;
+	reason?: string;
+}
+
+// Filled in by the receipt upload (53 - endpoint/payment-receipts).
+interface PaymentReceipt {
+	url: string;
+	public_id: string;
+	mime_type: string;
+	size: number;
+	uploaded_at: Date;
+	uploaded_by: Types.ObjectId;
+}
+
 interface Order {
 	user_id: Types.ObjectId;
 	items: OrderItem[];
@@ -42,9 +77,11 @@ interface Order {
 	currency: CURRENCY;
 	coupon?: string;
 	status: ORDER_STATUS;
-	cash_payment: boolean;
-	mercadopago_preference_id?: string;
-	mercadopago_payment_id?: string;
+	payment_method: PAYMENT_METHOD;
+	payment_status: PAYMENT_STATUS;
+	payment_rejection_reason?: string;
+	payment_history?: PaymentEvent[];
+	receipt?: PaymentReceipt;
 	createdAt: Date;
 	updatedAt: Date;
 	source?: "ONLINE" | "MANUAL";
@@ -96,9 +133,46 @@ const orderSchema = new Schema<Order>(
 			default: ORDER_STATUS.PENDING,
 			required: true,
 		},
-		cash_payment: { type: Boolean, default: false, required: true },
-		mercadopago_preference_id: { type: String },
-		mercadopago_payment_id: { type: String },
+		payment_method: {
+			type: String,
+			enum: Object.values(PAYMENT_METHOD),
+			default: PAYMENT_METHOD.CASH,
+			required: true,
+		},
+		payment_status: {
+			type: String,
+			enum: Object.values(PAYMENT_STATUS),
+			default: PAYMENT_STATUS.PENDING,
+			required: true,
+		},
+		payment_rejection_reason: { type: String, trim: true, maxlength: 300 },
+		payment_history: {
+			type: [
+				{
+					_id: false,
+					from: { type: String, enum: Object.values(PAYMENT_STATUS) },
+					to: { type: String, enum: Object.values(PAYMENT_STATUS), required: true },
+					by: { type: Schema.Types.ObjectId, ref: "User", required: true },
+					at: { type: Date, default: Date.now },
+					reason: { type: String, trim: true, maxlength: 300 },
+				},
+			],
+			default: [],
+		},
+		receipt: {
+			type: new Schema<PaymentReceipt>(
+				{
+					url: { type: String, required: true },
+					public_id: { type: String, required: true },
+					mime_type: { type: String, required: true },
+					size: { type: Number, required: true, min: 0 },
+					uploaded_at: { type: Date, default: Date.now },
+					uploaded_by: { type: Schema.Types.ObjectId, ref: "User", required: true },
+				},
+				{ _id: false },
+			),
+			required: false,
+		},
 		source: { type: String, enum: ["ONLINE", "MANUAL"], default: "ONLINE" },
 		customer_name: { type: String, trim: true, maxlength: 120 },
 		kits: { type: [kitOrderSnapshotSchema], default: [] },
@@ -121,8 +195,9 @@ orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ user_id: 1, createdAt: -1 });
 orderSchema.index({ "items.product_id": 1 });
 orderSchema.index({ coupon: 1 });
+orderSchema.index({ payment_status: 1, createdAt: -1 });
 
 const OrderModel = model<Order>("Order", orderSchema, "Orders");
 
-export type { KitOrderSnapshot, Order, OrderItem };
-export { ORDER_STATUS, OrderModel };
+export type { KitOrderSnapshot, Order, OrderItem, PaymentEvent, PaymentReceipt };
+export { ORDER_STATUS, OrderModel, PAYMENT_METHOD, PAYMENT_STATUS };

@@ -5,6 +5,7 @@ import { Order, ORDER_STATUS, OrderModel } from "../models/order.model.js";
 import { ProductModel } from "../models/product.model.js";
 import { USER_ROLE, UserModel } from "../models/user.model.js";
 import { ZoneArea, ZoneModel } from "../models/zone.model.js";
+import { paymentMethodExpression } from "../utils/payment.js";
 
 type OrderMatch = QueryFilter<Order>;
 
