@@ -2,7 +2,7 @@ import { query } from "express-validator";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const PAYMENT_METHODS = ["CASH", "DIRECT_WIRE"];
-const PAYMENT_STATUSES = ["CONFIRMED", "PENDING", "CANCELLED", "REJECTED"];
+const PAYMENT_STATUSES = ["PENDING", "RECEIPT_SENT", "IN_REVIEW", "APPROVED", "REJECTED", "CANCELLED"];
 
 const dateQuery = (name: string) =>
 	query(name)
@@ -25,6 +25,7 @@ const metricsQuery = [
 	idQuery("zone"),
 	idQuery("customer"),
 	idQuery("product"),
+    idQuery("kit"),
 	query("method").optional().isIn(PAYMENT_METHODS).withMessage("method debe ser CASH o DIRECT_WIRE"),
 	query("status").optional().isIn(PAYMENT_STATUSES).withMessage("status de pago inválido"),
 	query("limit").optional().isInt({ min: 1, max: 100 }).withMessage("limit debe ir de 1 a 100").toInt(),

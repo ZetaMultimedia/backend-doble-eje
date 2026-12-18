@@ -5,33 +5,36 @@ import { Order, ORDER_STATUS, OrderModel } from "../models/order.model.js";
 import { ProductModel } from "../models/product.model.js";
 import { USER_ROLE, UserModel } from "../models/user.model.js";
 import { ZoneArea, ZoneModel } from "../models/zone.model.js";
+import { paymentMethodExpression } from "../utils/payment.js";
 
 type OrderMatch = QueryFilter<Order>;
 
 const TIMEZONE = "America/Argentina/Tucuman";
 
-// Hoy el pedido no guarda paymentMethod ni paymentStatus: se derivan de
-// cash_payment y status (igual que el impacto de cupones). Cuando exista la
-// tarjeta de pagos, solo hay que cambiar estas dos expresiones.
+// payment_status lo va a guardar la tarjeta de pagos. Mientras no exista, un
+// pedido sin ese dato se toma como PENDING. Si usa otro nombre, cambiarlo acá.
 const PAYMENT_METHOD = { $cond: ["$cash_payment", "CASH", "DIRECT_WIRE"] };
 const PAYMENT_STATUS = {
 	$switch: {
 		branches: [
-			{ case: { $eq: ["$status", ORDER_STATUS.PAID] }, then: "CONFIRMED" },
 			{ case: { $eq: ["$status", ORDER_STATUS.CANCELLED] }, then: "CANCELLED" },
+			{ case: { $eq: ["$payment_status", "REJECTED"] }, then: "REJECTED" },
+			// Solo el pedido PAID está confirmado: un comprobante enviado no alcanza.
+			{ case: { $eq: ["$status", ORDER_STATUS.PAID] }, then: "APPROVED" },
 		],
-		default: "PENDING",
+		default: { $ifNull: ["$payment_status", "PENDING"] },
 	},
 };
 
-// Una venta es solo un pedido con pago confirmado. Se combina con $and para
+// Una venta es solo un pedido con pago aprobado. Se combina con $and para
 // que un filtro por estado nunca pueda sumar pendientes o cancelados.
 const confirmed = (match: OrderMatch): PipelineStage.Match => ({
-	$match: { $and: [match, { status: ORDER_STATUS.PAID }] },
+	$match: { $and: [match, { $expr: { $eq: [PAYMENT_STATUS, "APPROVED"] } }] },
 });
 
 export const metricsServices = {
 	// Todos los estados, separados por método y estado de pago.
+    paymentStatusIs: (status: string) => ({ $eq: [PAYMENT_STATUS, status] }),
 	payments: async (match: OrderMatch) =>
 		OrderModel.aggregate([
 			{ $match: match },
@@ -114,10 +117,15 @@ export const metricsServices = {
 				$group: {
 					_id: { code: "$coupon", paymentMethod: PAYMENT_METHOD, currency: "$currency" },
 					orders: { $sum: 1 },
-					revenue: { $sum: "$total" },
+										revenue: { $sum: "$total" },
+					discount: { $sum: { $ifNull: ["$discount", 0] } },
 				},
 			},
-			{ $replaceWith: { $mergeObjects: ["$_id", { orders: "$orders", revenue: "$revenue" }] } },
+			{
+				$replaceWith: {
+					$mergeObjects: ["$_id", { orders: "$orders", revenue: "$revenue", discount: "$discount" }],
+				},
+			},
 			{ $sort: { revenue: -1 } },
 		]),
 
@@ -206,10 +214,11 @@ export const metricsServices = {
 		]),
 
 	// kitId null = kit armado sin regla asociada.
-	kits: async (match: OrderMatch) =>
+		kits: async (match: OrderMatch, kitId?: string) =>
 		OrderModel.aggregate([
 			confirmed(match),
 			{ $unwind: "$kits" },
+			...(kitId ? [{ $match: { "kits.kit_id": new Types.ObjectId(kitId) } }] : []),
 			{
 				$group: {
 					_id: { kitId: "$kits.kit_id", currency: "$kits.currency" },
@@ -231,10 +240,11 @@ export const metricsServices = {
 			{ $sort: { quantity: -1 } },
 		]),
 
-	kitComponents: async (match: OrderMatch, productId?: string) =>
+		kitComponents: async (match: OrderMatch, productId?: string, kitId?: string) =>
 		OrderModel.aggregate([
 			confirmed(match),
 			{ $unwind: "$kits" },
+			...(kitId ? [{ $match: { "kits.kit_id": new Types.ObjectId(kitId) } }] : []),
 			{ $unwind: "$kits.components" },
 			...(productId ? [{ $match: { "kits.components.product_id": new Types.ObjectId(productId) } }] : []),
 			{

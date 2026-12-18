@@ -45,9 +45,9 @@ beforeAll(async () => {
 
 	const productId = new mongoose.Types.ObjectId();
 	const item = { product_id: productId, name: "Rueda", unit_price: 100, quantity: 2, subtotal: 200 };
-	const base = { user_id: clientId, items: [item], total: 200, currency: "ARS" };
+	const base = { user_id: clientId, items: [item], total: 200, currency: "ARS", payment_method: "DIRECT_WIRE" };
 	const [paid] = await OrderModel.create([
-		{ ...base, status: "PAID", cash_payment: true, coupon: "VERANO" },
+		{ ...base, status: "PAID", payment_method: "CASH", coupon: "VERANO" },
 		{ ...base, status: "PAID", kits: [{ quantity: 1, currency: "ARS", total: 200, components: [item] }] },
 		{ ...base, status: "PENDING" },
 		{ ...base, status: "CANCELLED" },
@@ -83,12 +83,25 @@ describe("GET /api/metrics", () => {
 		expect(body.sales).toEqual([{ currency: "ARS", orders: 2, revenue: 400, averageTicket: 200, units: 4 }]);
 		expect(body.reservations).toEqual({ orders: 1, units: 2 });
 		expect(body.payments).toHaveLength(4);
-		expect(body.coupons).toEqual([{ code: "VERANO", paymentMethod: "CASH", currency: "ARS", orders: 1, revenue: 200 }]);
+		expect(body.coupons).toEqual([{ code: "VERANO", paymentMethod: "CASH", currency: "ARS", orders: 1, revenue: 200, discount: 0 }]);
 	});
 
 	it("never turns a pending order into a sale through filters", async () => {
 		const { body } = await get("summary?status=PENDING");
 		expect(body.sales).toEqual([]);
+	});
+	it("does not count a sent receipt as a sale", async () => {
+		const { OrderModel } = await import("../src/models/order.model");
+		await OrderModel.collection.updateOne({ status: "PENDING" }, { $set: { payment_status: "RECEIPT_SENT" } });
+		const { body } = await get("summary?status=RECEIPT_SENT");
+		expect(body.payments).toMatchObject([{ paymentStatus: "RECEIPT_SENT", orders: 1 }]);
+		expect(body.sales).toEqual([]);
+	});
+
+	it("filters by kit", async () => {
+		const { body } = await get(`products?kit=${new mongoose.Types.ObjectId()}`);
+		expect(body.kits).toEqual([]);
+		expect(body.products).toEqual([]);
 	});
 
 	it("filters by method, zone and period", async () => {
