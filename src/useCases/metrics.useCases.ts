@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { ORDER_STATUS } from "../models/order.model.js";
+
 import { metricsServices, OrderMatch } from "../services/metrics.service.js";
 
 interface MetricsFilters {
@@ -9,7 +9,8 @@ interface MetricsFilters {
 	customer?: string;
 	product?: string;
 	method?: "CASH" | "DIRECT_WIRE";
-	status?: "CONFIRMED" | "PENDING" | "CANCELLED" | "REJECTED";
+	kit?: string;
+	status?: "PENDING" | "RECEIPT_SENT" | "IN_REVIEW" | "APPROVED" | "REJECTED" | "CANCELLED";
 	limit?: number;
 }
 
@@ -18,13 +19,7 @@ const UTC_OFFSET = "-03:00";
 const LOW_STOCK = 5;
 const DEFAULT_LIMIT = 10;
 
-// REJECTED todavía no existe en el pedido: no coincide con ninguno.
-const ORDER_STATUSES_BY_PAYMENT = {
-	CONFIRMED: [ORDER_STATUS.PAID],
-	PENDING: [ORDER_STATUS.PENDING],
-	CANCELLED: [ORDER_STATUS.CANCELLED],
-	REJECTED: [],
-};
+
 
 // Cada pedido cuenta en una sola zona: la más chica que contiene la entrega.
 async function ordersByZone() {
@@ -39,7 +34,7 @@ async function ordersByZone() {
 }
 
 async function buildMatch(filters: MetricsFilters): Promise<OrderMatch> {
-	const { from, to, zone, customer, product, method, status } = filters;
+		const { from, to, zone, customer, product, kit, method, status } = filters;
 	const match: OrderMatch = {};
 
 	if (from || to) {
@@ -51,7 +46,8 @@ async function buildMatch(filters: MetricsFilters): Promise<OrderMatch> {
 	if (customer) match.user_id = new Types.ObjectId(customer);
 	if (product) match["items.product_id"] = new Types.ObjectId(product);
 	if (method) match.cash_payment = method === "CASH" ? true : { $ne: true };
-	if (status) match.status = { $in: ORDER_STATUSES_BY_PAYMENT[status] };
+	if (kit) match["kits.kit_id"] = new Types.ObjectId(kit);
+	if (status) match.$expr = metricsServices.paymentStatusIs(status);
 	if (zone) {
 		const entry = (await ordersByZone()).find((item) => String(item.zone._id) === zone);
 		if (!entry) throw new Error("ZONE-NOT-FOUND");
@@ -116,8 +112,8 @@ export const metricsUseCases = {
 		const match = await buildMatch(filters);
 		const [products, kits, kitComponents] = await Promise.all([
 			metricsServices.products(match, filters.limit ?? DEFAULT_LIMIT, filters.product),
-			metricsServices.kits(match),
-			metricsServices.kitComponents(match, filters.product),
+			metricsServices.kits(match, filters.kit),
+			metricsServices.kitComponents(match, filters.product, filters.kit),
 		]);
 		return { products, kits, kitComponents };
 	},
