@@ -15,6 +15,7 @@ import { zoneRouter } from "./routes/zone.router.js";
 import { kitRouter } from "./routes/kit.router.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { metricsRouter } from "./routes/metrics.router.js";
+import { receiptRouter } from "./routes/receipt.router.js";
 
 const app = express();
 const localFrontendUrl = "http://localhost:5173";
@@ -62,6 +63,7 @@ app.use("/api/products", productRouter);
 app.use("/api/coupons", couponRouter);
 app.use("/api/categories", categoryRouter);
 app.use("/order", orderRouter);
+app.use("/api/orders", receiptRouter);
 app.use("/api/orders", orderRouter);
 app.use("/api/users", userRouter);
 app.use("/api/zones", zoneRouter);
