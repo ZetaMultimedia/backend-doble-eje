@@ -37,7 +37,7 @@ export const couponServices = {
 			{ new: true },
 		),
 	// Pedidos que usaron el cupón, agrupados por método de pago y estado.
-	// Efectivo = CASH, transferencia directa = DIRECT_WIRE (sin MercadoPago).
+	// Efectivo = CASH, transferencia directa = DIRECT_WIRE.
 	ordersByPayment: async (code: string) =>
 		OrderModel.aggregate<{ _id: { method: "CASH" | "DIRECT_WIRE"; status: string }; orders: number; revenue: number }>([
 			{ $match: { coupon: code.trim().toUpperCase() } },
