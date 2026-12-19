@@ -169,8 +169,23 @@ const orderSchema = new Schema<Order>(
 					uploaded_at: { type: Date, default: Date.now },
 					uploaded_by: { type: Schema.Types.ObjectId, ref: "User", required: true },
 				},
-				{ _id: false },
-			),
+				{_id: false,
+					// El JSON del pedido nunca incluye la URL de Cloudinary ni el public_id. `url` es la
+					// ruta protegida que sirve el archivo (53 - endpoint/payment-receipts), así que
+					// GET /api/orders, /me y /:id no pueden filtrarlo.
+					toJSON: {
+						transform: (doc, ret) => {
+							const owner = (doc as { ownerDocument?: () => { _id: unknown } }).ownerDocument?.();
+							return {
+								url: `/api/orders/${String(owner?._id)}/receipt`,
+								mime_type: ret.mime_type,
+								size: ret.size,
+								uploaded_at: ret.uploaded_at,
+							};
+						},
+					},
+				},
+ 			),
 			required: false,
 		},
 		source: { type: String, enum: ["ONLINE", "MANUAL"], default: "ONLINE" },
