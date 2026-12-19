@@ -7,6 +7,7 @@ const ERRORS: Record<string, [number, string]> = {
 	"MIXED-CURRENCIES": [400, "Todos los productos deben tener la misma moneda"],
 	"KIT-VALIDATION": [400, "El kit no cumple las reglas de compatibilidad"],
 	"ORDER-NOT-FOUND": [404, "Orden no encontrada"],
+	"ORDER-FORBIDDEN": [403, "No podés ver esta orden"],
 	"INVALID-TRANSITION": [409, "El pedido no puede pasar a ese estado"],
 	// 52 - endpoint/payment. Also what the second of two simultaneous reviews gets.
 	"INVALID-PAYMENT-TRANSITION": [409, "El pago no puede pasar a ese estado"],
@@ -56,6 +57,7 @@ export const orderControllers = {
 				req.params.id as string,
 				req.body?.status,
 				req.user!.id,
+					req.body,
 			);
 			res.status(200).json(order);
 		} catch (error) {
@@ -80,6 +82,7 @@ export const orderControllers = {
 			const order = await orderUseCases.create(req.user!.id, req.body.items ?? [], req.body.kits ?? [], {
 				coupon: req.body.coupon,
 				payment_method: req.body.payment_method,
+				delivery_address: req.body.delivery_address,
 			});
 			res.status(201).json(order);
 		} catch (error) {
@@ -136,6 +139,24 @@ export const orderControllers = {
 				return res.status(403).json({ message: "No podés ver esta orden" });
 			}
 			return res.status(500).json({ message: error });
+		}
+	},
+	tracking: async (req: Request, res: Response) => {
+		try {
+			const tracking = await orderUseCases.getTracking(
+				req.params.id as string,
+				req.user!.id,
+				req.user!.role,
+			);
+			return res.status(200).json(tracking);
+		} catch (error) {
+			if (error instanceof Error && error.message === "ORDER-NOT-FOUND") {
+				return res.status(404).json({ message: "Orden no encontrada" });
+			}
+			if (error instanceof Error && error.message === "ORDER-FORBIDDEN") {
+				return res.status(403).json({ message: "No podés ver esta orden" });
+			}
+			return res.status(500).json({ message: "Error interno" });
 		}
 	},
 };

@@ -249,6 +249,56 @@ describe("PATCH /api/orders/:id/status keeps the payment in sync", () => {
 	});
 });
 
+describe("GET /api/orders/:id/tracking", () => {
+	it("only lets the owner or an admin read a tracking summary", async () => {
+		const { _id } = await newOrder();
+
+		expect((await request(app).get(`/api/orders/${_id}/tracking`)).status).toBe(401);
+		expect((await request(app).get(`/api/orders/${_id}/tracking`).set("Cookie", sessions.other)).status).toBe(403);
+		expect((await request(app).get(`/api/orders/${_id}/tracking`).set("Cookie", sessions.admin)).status).toBe(200);
+
+		const mine = await request(app).get(`/api/orders/${_id}/tracking`).set("Cookie", sessions.client);
+		expect(mine.status).toBe(200);
+		expect(mine.body).toMatchObject({ status: "PENDING_PAYMENT", delivery_address: null, delivery_zone: null });
+		expect(mine.body).not.toHaveProperty("items");
+		expect(mine.body).not.toHaveProperty("payment_history");
+
+		expect((await request(app).get(`/api/orders/${String(new Types.ObjectId())}/tracking`).set("Cookie", sessions.client)).status).toBe(404);
+	});
+
+	it("returns the admin-loaded tracking status and delivery data", async () => {
+		const { _id } = await newOrder();
+		const paid = await setStatus(_id, "PAID");
+		expect(paid.status).toBe(200);
+
+		const preparing = await setStatus(_id, "PREPARING");
+		expect(preparing.status).toBe(200);
+		expect(preparing.body.status).toBe("PREPARING");
+
+		const scheduled = await request(app)
+			.patch(`/api/orders/${_id}/status`)
+			.set("Cookie", sessions.admin)
+			.send({
+				status: "SCHEDULED",
+				delivery_address: "Av. Principal 123",
+				scheduled_delivery_date: "2026-12-21",
+				scheduled_delivery_day: 1,
+				delivery_zone_name: "Centro",
+			});
+		expect(scheduled.status).toBe(200);
+
+		const mine = await request(app).get(`/api/orders/${_id}/tracking`).set("Cookie", sessions.client);
+		expect(mine.status).toBe(200);
+		expect(mine.body).toMatchObject({
+			status: "SCHEDULED",
+			delivery_address: "Av. Principal 123",
+			scheduled_delivery_day: 1,
+			delivery_zone: { id: null, name: "Centro" },
+		});
+		expect(mine.body.scheduled_delivery_date).toBeTruthy();
+	});
+});
+
 describe("orders saved before payment_method existed", () => {
 	it("still count as cash or transfer in the coupon impact and the metrics", async () => {
 		await CouponModel.create({

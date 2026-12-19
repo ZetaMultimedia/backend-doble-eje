@@ -9,8 +9,13 @@ import { couponUseCases } from "./coupon.useCases.js";
 import { kitUseCases } from "./kit.useCases.js";
 import { KitOrderSnapshot } from "../models/order.model.js";
 import { CURRENCY } from "../models/product.model.js";
+import { ZoneModel } from "../models/zone.model.js";
 
-type ManualData = Partial<Pick<Order, "source" | "customer_name" | "history" | "payment_method">> & {
+type ManualData = Partial<Pick<Order,
+	"source" | "customer_name" | "history" | "payment_method" |
+	"delivery_address" | "delivery_zone_id" | "delivery_zone_name" |
+	"scheduled_delivery_date" | "scheduled_delivery_day"
+>> & {
 	// Coupon code typed by the customer. The discount is always computed here.
 	coupon?: string;
 };
@@ -202,22 +207,64 @@ export const orderUseCases = {
 			history: [{ to: ORDER_STATUS.PENDING, by: new Types.ObjectId(adminId), at: new Date() }],
 		});
 	},
-		updateStatus: async (id: string, status: ORDER_STATUS, adminId: string) => {
+		updateStatus: async (
+			id: string,
+			status: ORDER_STATUS,
+			adminId: string,
+			deliveryInput: {
+				delivery_address?: string;
+				delivery_zone_id?: string;
+				delivery_zone_name?: string;
+				scheduled_delivery_date?: Date;
+				scheduled_delivery_day?: number;
+			} = {},
+		) => {
 		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
 		const order = await orderServices.getById(id);
 		if (!order) throw new Error("ORDER-NOT-FOUND");
-		const allowed = {
-			PENDING: ["PAID", "CANCELLED"],
-			PAID: ["CANCELLED"],
-			CANCELLED: [],
-		}[order.status] as string[];
-		if (!allowed.includes(status)) throw new Error("INVALID-TRANSITION");
+			const canonical = (value: ORDER_STATUS): ORDER_STATUS => {
+				if (value === ORDER_STATUS.PENDING_PAYMENT) return ORDER_STATUS.PENDING;
+				if (value === ORDER_STATUS.PAYMENT_CONFIRMED) return ORDER_STATUS.PAID;
+				return value;
+			};
+			const transitions: Record<ORDER_STATUS, ORDER_STATUS[]> = {
+				PENDING: [ORDER_STATUS.PENDING, ORDER_STATUS.PENDING_PAYMENT, ORDER_STATUS.PAID, ORDER_STATUS.PAYMENT_CONFIRMED, ORDER_STATUS.CANCELLED],
+				PENDING_PAYMENT: [ORDER_STATUS.PENDING, ORDER_STATUS.PENDING_PAYMENT, ORDER_STATUS.PAID, ORDER_STATUS.PAYMENT_CONFIRMED, ORDER_STATUS.CANCELLED],
+				PAID: [ORDER_STATUS.PREPARING, ORDER_STATUS.CANCELLED],
+				PAYMENT_CONFIRMED: [ORDER_STATUS.PREPARING, ORDER_STATUS.CANCELLED],
+				PREPARING: [ORDER_STATUS.SCHEDULED, ORDER_STATUS.CANCELLED],
+				SCHEDULED: [ORDER_STATUS.IN_DISTRIBUTION, ORDER_STATUS.CANCELLED],
+				IN_DISTRIBUTION: [ORDER_STATUS.DELIVERED, ORDER_STATUS.CANCELLED],
+				DELIVERED: [],
+				CANCELLED: [],
+			};
+			const current = canonical(order.status);
+			const target = canonical(status);
+			const allowed = transitions[current] as string[] | undefined;
+			if (!allowed?.includes(target) && !allowed?.includes(status)) throw new Error("INVALID-TRANSITION");
+			let deliveryZoneId: Types.ObjectId | undefined;
+			let deliveryZoneName = deliveryInput.delivery_zone_name;
+			if (deliveryInput.delivery_zone_id) {
+				deliveryZoneId = new Types.ObjectId(deliveryInput.delivery_zone_id);
+				if (!deliveryZoneName) {
+					const zone = await ZoneModel.findById(deliveryZoneId).select("name");
+					deliveryZoneName = zone?.name;
+				}
+			}
+			const delivery = {
+				...(deliveryInput.delivery_address !== undefined && { delivery_address: deliveryInput.delivery_address }),
+				...(deliveryZoneId && { delivery_zone_id: deliveryZoneId }),
+				...(deliveryZoneName && { delivery_zone_name: deliveryZoneName }),
+				...(deliveryInput.scheduled_delivery_date !== undefined && { scheduled_delivery_date: deliveryInput.scheduled_delivery_date }),
+				...(deliveryInput.scheduled_delivery_day !== undefined && { scheduled_delivery_day: deliveryInput.scheduled_delivery_day }),
+			};
 		const updated = await orderServices.changeStatus(
 			id,
 			order.status,
 			status,
 			adminId,
 			order.payment_status ?? PAYMENT_STATUS.PENDING,
+				delivery,
 		);
 		if (!updated) throw new Error("INVALID-TRANSITION");
 		// Only the request that changed the status gets here, so a cancelled
@@ -263,5 +310,33 @@ export const orderUseCases = {
 			throw new Error("ORDER-FORBIDDEN");
 		}
 		return order;
+	},
+	getTracking: async (id: string, userId: string, role: USER_ROLE) => {
+		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
+		const order = await orderServices.getById(id);
+		if (!order) throw new Error("ORDER-NOT-FOUND");
+
+		const ownerId =
+			typeof order.user_id === "object" && "_id" in order.user_id
+				? String(order.user_id._id)
+				: String(order.user_id);
+		if (!ADMIN_ROLES.includes(role) && ownerId !== userId) {
+			throw new Error("ORDER-FORBIDDEN");
+		}
+
+		const status = order.status === ORDER_STATUS.PAID
+			? "PAYMENT_CONFIRMED"
+			: order.status === ORDER_STATUS.PENDING
+				? "PENDING_PAYMENT"
+				: order.status;
+		return {
+			status,
+			scheduled_delivery_date: order.scheduled_delivery_date ?? null,
+			scheduled_delivery_day: order.scheduled_delivery_day ?? null,
+			delivery_address: order.delivery_address ?? null,
+			delivery_zone: order.delivery_zone_name
+				? { id: order.delivery_zone_id ? String(order.delivery_zone_id) : null, name: order.delivery_zone_name }
+				: null,
+		};
 	},
 };
