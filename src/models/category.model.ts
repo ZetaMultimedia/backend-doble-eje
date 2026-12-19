@@ -1,11 +1,9 @@
-import { model, Schema, Types } from "mongoose";
+import { model, Schema } from "mongoose";
 
 interface Category {
 	name: string;
 	description: string;
-	isActive: boolean;
-	parent_id?: Types.ObjectId | null;
-	subcategories: Types.ObjectId[];
+	active: boolean;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -19,26 +17,14 @@ const categorySchema = new Schema<Category>(
 		},
 		description: {
 			type: String,
-			required: false,
-			default: "",
+			required: true,
 		},
-			parent_id: { type: Schema.Types.ObjectId, ref: "Category", default: null },
-			subcategories: { type: [{ type: Schema.Types.ObjectId, ref: "Category" }], default: [] },
-		isActive: {
+		active: {
 			type: Boolean,
 			required: true,
-			default: true,
 		},
 	},
 	{ timestamps: true },
-);
-categorySchema.index(
-{ name: 1 },
-{
-    unique: true,
-    name: "category_name_unique_ci",
-    collation: { locale: "es", strength: 1 },
-},
 );
 
 const CategoryModel = model<Category>("Category", categorySchema, "Categories");
