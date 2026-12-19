@@ -4,7 +4,7 @@ interface PromoType {
 	name: string;
 	value: number;
 	active: boolean;
-	uses: number | false;
+	uses: number;
 	expiration: Date;
 	createdAt: Date;
 	updatedAt: Date;

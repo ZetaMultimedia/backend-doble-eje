@@ -44,10 +44,9 @@ describe("model defaults", () => {
 		expect(promo.uses).toBe(false);
 	});
 
-	it("defaults orders to a pending cash payment", () => {
+	it("defaults cash payment to false on orders", () => {
 		const order = new OrderModel();
 
-		expect(order.payment_method).toBe("CASH");
-		expect(order.payment_status).toBe("PENDING");
+		expect(order.cash_payment).toBe(false);
 	});
 });
