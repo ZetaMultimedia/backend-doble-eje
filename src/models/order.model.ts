@@ -4,6 +4,12 @@ import { CURRENCY } from "./product.model.js";
 enum ORDER_STATUS {
 	PENDING = "PENDING",
 	PAID = "PAID",
+	PENDING_PAYMENT = "PENDING_PAYMENT",
+	PAYMENT_CONFIRMED = "PAYMENT_CONFIRMED",
+	PREPARING = "PREPARING",
+	SCHEDULED = "SCHEDULED",
+	IN_DISTRIBUTION = "IN_DISTRIBUTION",
+	DELIVERED = "DELIVERED",
 	CANCELLED = "CANCELLED",
 }
 
@@ -70,6 +76,11 @@ interface PaymentReceipt {
 interface Order {
 	user_id: Types.ObjectId;
 	items: OrderItem[];
+	delivery_address?: string;
+	delivery_zone_id?: Types.ObjectId;
+	delivery_zone_name?: string;
+	scheduled_delivery_date?: Date;
+	scheduled_delivery_day?: number;
 	// Before the coupon discount. Older orders don't have it (total = subtotal).
 	subtotal?: number;
 	discount?: number;
@@ -118,6 +129,11 @@ const orderSchema = new Schema<Order>(
 	{
 		user_id: { type: Schema.Types.ObjectId, ref: "User", required: true },
 		items: { type: [orderItemSchema], required: true },
+	delivery_address: { type: String, trim: true, maxlength: 500 },
+	delivery_zone_id: { type: Schema.Types.ObjectId, ref: "Zone" },
+	delivery_zone_name: { type: String, trim: true, maxlength: 60 },
+	scheduled_delivery_date: { type: Date },
+	scheduled_delivery_day: { type: Number, min: 0, max: 6 },
 		subtotal: { type: Number, min: 0 },
 		discount: { type: Number, min: 0, default: 0 },
 		total: { type: Number, required: true },

@@ -35,16 +35,20 @@ export const orderServices = {
 		to: ORDER_STATUS,
 		by: string,
 		paymentFrom: PAYMENT_STATUS,
+		delivery?: Partial<Pick<Order, "delivery_address" | "delivery_zone_id" | "delivery_zone_name" | "scheduled_delivery_date" | "scheduled_delivery_day">>,
 	) => {
 		const at = new Date();
 		const payment =
-			to === ORDER_STATUS.PAID
+			to === ORDER_STATUS.PAID || to === ORDER_STATUS.PAYMENT_CONFIRMED ||
+			to === ORDER_STATUS.PREPARING || to === ORDER_STATUS.SCHEDULED || to === ORDER_STATUS.IN_DISTRIBUTION ||
+			to === ORDER_STATUS.DELIVERED
 				? PAYMENT_STATUS.APPROVED
 				: to === ORDER_STATUS.CANCELLED
 					? PAYMENT_STATUS.CANCELLED
 					: undefined;
 		const update: UpdateQuery<Order> = {
 			status: to,
+			...(delivery && delivery),
 			$push: {
 				history: { from, to, by, at },
 				...(payment && { payment_history: { from: paymentFrom, to: payment, by, at } }),

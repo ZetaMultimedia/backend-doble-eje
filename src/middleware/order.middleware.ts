@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { isValidObjectId } from "mongoose";
-import { PAYMENT_METHOD, PAYMENT_STATUS } from "../models/order.model.js";
+import { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS } from "../models/order.model.js";
 
 const PAYMENT_METHODS = Object.values(PAYMENT_METHOD) as string[];
 // Statuses an admin can set; RECEIPT_SENT comes from the receipt upload.
@@ -61,6 +61,16 @@ function validateOrder(req: Request, res: Response, next: NextFunction) {
   } else {
     delete req.body.payment_method;
   }
+  if (req.body.delivery_address !== undefined) {
+    if (typeof req.body.delivery_address !== "string" || req.body.delivery_address.trim().length === 0 || req.body.delivery_address.trim().length > 500) {
+      return res.status(400).json({ message: "Datos inválidos", errors: [{ field: "delivery_address", message: "Dirección inválida" }] });
+    }
+    req.body.delivery_address = req.body.delivery_address.trim();
+  }
+  delete req.body.delivery_zone_id;
+  delete req.body.delivery_zone_name;
+  delete req.body.scheduled_delivery_date;
+  delete req.body.scheduled_delivery_day;
   next();
 }
 
@@ -82,4 +92,66 @@ function validatePaymentReview(req: Request, res: Response, next: NextFunction) 
   next();
 }
 
-export { validateOrder, validatePaymentReview };
+const STATUS_ALIASES: Record<string, ORDER_STATUS> = {
+	PENDING_PAYMENT: ORDER_STATUS.PENDING_PAYMENT,
+	PAYMENT_CONFIRMED: ORDER_STATUS.PAYMENT_CONFIRMED,
+	PREPARING: ORDER_STATUS.PREPARING,
+	IN_PREPARATION: ORDER_STATUS.PREPARING,
+	SCHEDULED: ORDER_STATUS.SCHEDULED,
+	DELIVERY_SCHEDULED: ORDER_STATUS.SCHEDULED,
+	IN_DISTRIBUTION: ORDER_STATUS.IN_DISTRIBUTION,
+	OUT_FOR_DELIVERY: ORDER_STATUS.IN_DISTRIBUTION,
+	DELIVERED: ORDER_STATUS.DELIVERED,
+	CANCELLED: ORDER_STATUS.CANCELLED,
+	PENDING: ORDER_STATUS.PENDING,
+	PAID: ORDER_STATUS.PAID,
+};
+
+function validateOrderStatus(req: Request, res: Response, next: NextFunction) {
+	const rawStatus = req.body?.status;
+	const status = typeof rawStatus === "string" ? STATUS_ALIASES[rawStatus] : undefined;
+	if (!status) {
+		return res.status(400).json({
+			message: "Datos inválidos",
+			errors: [{ field: "status", message: "Estado de seguimiento inválido" }],
+		});
+	}
+	const changes: { status: ORDER_STATUS; delivery_address?: string; delivery_zone_id?: string; delivery_zone_name?: string; scheduled_delivery_date?: Date; scheduled_delivery_day?: number } = { status };
+
+	if (req.body.delivery_address !== undefined) {
+		if (typeof req.body.delivery_address !== "string" || req.body.delivery_address.trim().length === 0 || req.body.delivery_address.trim().length > 500) {
+			return res.status(400).json({ message: "Datos inválidos", errors: [{ field: "delivery_address", message: "Dirección inválida" }] });
+		}
+		changes.delivery_address = req.body.delivery_address.trim();
+	}
+	if (req.body.delivery_zone_id !== undefined) {
+		if (!isValidObjectId(req.body.delivery_zone_id)) {
+			return res.status(400).json({ message: "Datos inválidos", errors: [{ field: "delivery_zone_id", message: "Zona inválida" }] });
+		}
+		changes.delivery_zone_id = String(req.body.delivery_zone_id);
+	}
+	if (req.body.delivery_zone_name !== undefined) {
+		if (typeof req.body.delivery_zone_name !== "string" || req.body.delivery_zone_name.trim().length === 0 || req.body.delivery_zone_name.trim().length > 60) {
+			return res.status(400).json({ message: "Datos inválidos", errors: [{ field: "delivery_zone_name", message: "Nombre de zona inválido" }] });
+		}
+		changes.delivery_zone_name = req.body.delivery_zone_name.trim();
+	}
+	if (req.body.scheduled_delivery_date !== undefined) {
+		const date = new Date(req.body.scheduled_delivery_date);
+		if (Number.isNaN(date.getTime())) {
+			return res.status(400).json({ message: "Datos inválidos", errors: [{ field: "scheduled_delivery_date", message: "Fecha de entrega inválida" }] });
+		}
+		changes.scheduled_delivery_date = date;
+	}
+	if (req.body.scheduled_delivery_day !== undefined) {
+		const day = Number(req.body.scheduled_delivery_day);
+		if (!Number.isInteger(day) || day < 0 || day > 6) {
+			return res.status(400).json({ message: "Datos inválidos", errors: [{ field: "scheduled_delivery_day", message: "Día de entrega inválido" }] });
+		}
+		changes.scheduled_delivery_day = day;
+	}
+	req.body = changes;
+	next();
+}
+
+export { validateOrder, validateOrderStatus, validatePaymentReview };
