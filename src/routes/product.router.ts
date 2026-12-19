@@ -1,0 +1,75 @@
+import { Router } from "express";
+import { productControllers } from "../controllers/product.controller.js";
+import {
+	ADMIN_ROLES,
+	optionalAuth,
+	requireAuth,
+	requireRoles,
+} from "../middleware/auth.middleware.js";
+import { handleValidation } from "../validators/auth.validator.js";
+import {
+	compatibleQuery,
+	createProductBody,
+	includeInactiveQuery,
+	keepValidatedBody,
+	listProductsQuery,
+	productIdParam,
+	updateProductBody,
+} from "../validators/product.validator.js";
+
+const productRouter = Router();
+const adminOnly = [requireAuth, requireRoles(...ADMIN_ROLES)];
+
+// Public. With an Admin or Master Admin session, ?includeInactive=true also
+// returns inactive products (for the admin panel).
+productRouter.get(
+	"/",
+	optionalAuth,
+	listProductsQuery,
+	handleValidation,
+	productControllers.list,
+);
+// Public: products that can go in the same kit (Page/Kit).
+productRouter.get(
+	"/:id/compatible",
+	productIdParam,
+	compatibleQuery,
+	handleValidation,
+	productControllers.compatible,
+);
+productRouter.get(
+	"/:id",
+	optionalAuth,
+	productIdParam,
+	includeInactiveQuery,
+	handleValidation,
+	productControllers.getById,
+);
+
+// Admin and Master Admin
+productRouter.post(
+	"/",
+	adminOnly,
+	createProductBody,
+	handleValidation,
+	keepValidatedBody,
+	productControllers.create,
+);
+productRouter.patch(
+	"/:id",
+	adminOnly,
+	productIdParam,
+	updateProductBody,
+	handleValidation,
+	keepValidatedBody,
+	productControllers.update,
+);
+productRouter.delete(
+	"/:id",
+	adminOnly,
+	productIdParam,
+	handleValidation,
+	productControllers.remove,
+);
+
+export { productRouter };

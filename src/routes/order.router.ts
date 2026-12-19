@@ -1,19 +1,22 @@
 import { Router } from "express";
-import { authorizeRoles, verifyToken } from "../middleware/jwt.js";
-import { validateOrder } from "../middleware/order.middleware.js";
+import { ADMIN_ROLES, requireAuth, requireRoles } from "../middleware/auth.middleware.js";
+import { validateOrder, validateOrderStatus, validatePaymentReview } from "../middleware/order.middleware.js";
 import { orderControllers } from "../controllers/oder.controller.js";
-import { USER_ROLE } from "../models/user.model.js";
 
 const orderRouter = Router();
 
-orderRouter.use(verifyToken);
+orderRouter.use(requireAuth);
 orderRouter.post("/", validateOrder, orderControllers.create);
+orderRouter.post("/manual", requireRoles(...ADMIN_ROLES), validateOrder, orderControllers.createManual);
+orderRouter.patch("/:id/status", requireRoles(...ADMIN_ROLES), validateOrderStatus, orderControllers.updateStatus);
+orderRouter.patch("/:id/payment", requireRoles(...ADMIN_ROLES), validatePaymentReview, orderControllers.reviewPayment);
 orderRouter.get("/me", orderControllers.listMine);
 orderRouter.get(
   "/",
-  authorizeRoles(USER_ROLE.ADMIN),
+  requireRoles(...ADMIN_ROLES),
   orderControllers.list,
 );
+orderRouter.get("/:id/tracking", orderControllers.tracking);
 orderRouter.get("/:id", orderControllers.getById);
 
 export { orderRouter };

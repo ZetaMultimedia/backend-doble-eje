@@ -12,25 +12,42 @@ enum CURRENCY {
 
 interface Product {
 	name: string;
-    description: string;
+	description: string;
 	price: number;
 	currency: CURRENCY;
 	stock: number;
 	active: boolean;
 	category_id: Types.ObjectId;
+	subcategory_id?: Types.ObjectId | null;
 	createdBy_id: Types.ObjectId;
-	image?: ProductImage;
+	images: ProductImage[];
 	createdAt: Date;
 	updatedAt: Date;
 }
 
+// url + public_id: the public_id is needed to delete the image from Cloudinary.
+const productImageSchema = new Schema<ProductImage>(
+	{
+		url: { type: String, required: true, trim: true },
+		public_id: { type: String, required: true, trim: true },
+	},
+	{ _id: false },
+);
+
 const productSchema = new Schema<Product>(
 	{
-		name: { type: String, required: true, trim: true },
-        description: { type: String, required: true, min: 5, max: 255},
+		name: { type: String, required: true, trim: true, maxlength: 120 },
+		description: {
+			type: String,
+			required: true,
+			trim: true,
+			minlength: 5,
+			maxlength: 255,
+		},
 		price: {
 			type: Number,
-			required: true, min: 0
+			required: true,
+			min: 0,
 		},
 		currency: {
 			type: String,
@@ -41,7 +58,11 @@ const productSchema = new Schema<Product>(
 		stock: {
 			type: Number,
 			required: true,
-            min: 0
+			min: 0,
+			validate: {
+				validator: Number.isInteger,
+				message: "El stock debe ser un número entero",
+			},
 		},
 		active: {
 			type: Boolean,
@@ -53,24 +74,28 @@ const productSchema = new Schema<Product>(
 			required: true,
 			ref: "Category",
 		},
+		subcategory_id: {
+			type: Schema.Types.ObjectId,
+			required: false,
+			default: null,
+			ref: "Category",
+		},
 		createdBy_id: {
 			type: Schema.Types.ObjectId,
 			required: true,
 			ref: "User",
 		},
-		image: {
-			type: {
-				url: { type: String, required: true },
-			},
-			public_id: {
-				type: String,
-				required: true,
-			},
-			required: false,
+		images: {
+			type: [productImageSchema],
+			default: [],
 		},
 	},
 	{ timestamps: true },
 );
+
+// Catalog listing: active products, optionally by category, newest first.
+productSchema.index({ active: 1, category_id: 1, createdAt: -1 });
+productSchema.index({ name: 1 });
 
 const ProductModel = model<Product>("Product", productSchema, "Catalog");
 
