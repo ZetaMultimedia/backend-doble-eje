@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { UploadApiResponse } from "cloudinary";
-import { cloudinary } from "../config/cloudinary.js";
+import { cloudinary, getReceiptFolder } from "../config/cloudinary.js";
 import type { ReceiptResourceType } from "../utils/receiptFile.js";
 import { logReceiptError } from "../utils/receiptLogger.js";
 
@@ -17,15 +17,6 @@ interface ReceiptAssetRef {
 }
 
 const FETCH_TIMEOUT_MS = 10_000;
-
-// Cada ambiente escribe en su propia carpeta para que los archivos de desarrollo
-// nunca se mezclen con los de producción. NODE_ENV es "production" en todos los
-// deploys de Vercel, por eso CLOUDINARY_ENV_FOLDER permite usar otro nombre en preview o staging.
-function getReceiptFolder(): string {
-	const raw = process.env.CLOUDINARY_ENV_FOLDER || process.env.NODE_ENV || "development";
-	const environment = raw.toLowerCase().replace(/[^a-z0-9_-]/g, "") || "development";
-	return `doble-eje/${environment}/payment-receipts`;
-}
 
 function uploadReceipt(
 	buffer: Buffer,
