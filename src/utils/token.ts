@@ -1,5 +1,5 @@
 import jwt, { type SignOptions } from "jsonwebtoken";
-import { getJwtExpiresIn, getJwtSecret } from "../config/auth.config.js";
+import { getJwtExpiresIn, getJwtSecret, getJwtSecrets } from "../config/auth.config.js";
 import type { USER_ROLE } from "../models/user.model.js";
 
 interface AccessTokenPayload {
@@ -19,7 +19,19 @@ function signAccessToken(payload: AccessTokenPayload) {
 }
 
 function verifyAccessToken(token: string): AccessTokenPayload {
-	const payload = jwt.verify(token, getJwtSecret());
+	let payload: string | jwt.JwtPayload | undefined;
+	let lastError: unknown;
+	for (const secret of getJwtSecrets()) {
+		try {
+			payload = jwt.verify(token, secret);
+			break;
+		} catch (error) {
+			lastError = error;
+		}
+	}
+	if (!payload) {
+		throw lastError instanceof Error ? lastError : new Error("INVALID-TOKEN");
+	}
 	if (typeof payload === "string" || typeof payload.id !== "string") {
 		throw new Error("INVALID-TOKEN");
 	}

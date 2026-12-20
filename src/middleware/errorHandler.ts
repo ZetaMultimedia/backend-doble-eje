@@ -3,6 +3,7 @@ import { NextFunction, Request, Response } from "express";
 type ErrorBody = { status: number; message: string };
 
 const ERROR_MAP: Record<string, ErrorBody> = {
+	"NOT-FOUND": { status: 404, message: "Recurso no encontrado" },
 	"INVALID-PAGINATION": { status: 400, message: "Parámetros incorrectos" },
 	"INVALID-USER-ID": { status: 400, message: "El id de usuario no es válido" },
 	"USER-NOT-FOUND": { status: 404, message: "Usuario no encontrado" },

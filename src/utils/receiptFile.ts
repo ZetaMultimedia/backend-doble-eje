@@ -1,4 +1,5 @@
 import path from "node:path";
+import { receiptUploadConfig } from "../config/cloudinary.js";
 
 type ReceiptResourceType = "image" | "raw";
 
@@ -34,7 +35,10 @@ const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function getReceiptMaxBytes(): number {
-	const value = Number(process.env.RECEIPT_MAX_BYTES);
+	const value = Number(
+		process.env.CLOUDINARY_RECEIPT_MAX_BYTES ??
+			process.env.RECEIPT_MAX_BYTES,
+	);
 	return Number.isInteger(value) && value > 0 ? value : DEFAULT_MAX_BYTES;
 }
 
@@ -64,8 +68,10 @@ function sniffMime(buffer: Buffer): string | null {
 
 // Chequeo barato de lo que declaró el cliente. Se usa antes de leer el archivo completo.
 function checkDeclaredType(originalName: string, mimetype: string): AllowedReceiptType {
-	const type = ALLOWED_TYPES[normalizeMime(mimetype)];
+	const mime = normalizeMime(mimetype);
+	const type = ALLOWED_TYPES[mime];
 	if (!type) throw new Error("RECEIPT-INVALID-TYPE");
+	if (!receiptUploadConfig.mimeTypes.includes(mime)) throw new Error("RECEIPT-INVALID-TYPE");
 
 	const extension = path.extname(originalName).toLowerCase();
 	if (!type.extensions.includes(extension)) throw new Error("RECEIPT-INVALID-EXTENSION");

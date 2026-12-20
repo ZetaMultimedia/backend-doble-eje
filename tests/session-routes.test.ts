@@ -109,16 +109,16 @@ describe("/api/categories with the cookie session", () => {
 	});
 });
 
-describe("/order with the cookie session", () => {
+describe("/api/orders with the cookie session", () => {
 	it("lists my orders with the cookie and all orders for Admin and Master Admin", async () => {
-		expect((await request(app).get("/order/me")).status).toBe(401);
-		expect((await request(app).get("/order/me").set("Cookie", cookieFor(USER_ROLE.CLIENT))).status).toBe(
+		expect((await request(app).get("/api/orders/me")).status).toBe(401);
+		expect((await request(app).get("/api/orders/me").set("Cookie", cookieFor(USER_ROLE.CLIENT))).status).toBe(
 			200,
 		);
-		expect((await request(app).get("/order").set("Cookie", cookieFor(USER_ROLE.CLIENT))).status).toBe(403);
-		expect((await request(app).get("/order").set("Cookie", cookieFor(USER_ROLE.ADMIN))).status).toBe(200);
+		expect((await request(app).get("/api/orders").set("Cookie", cookieFor(USER_ROLE.CLIENT))).status).toBe(403);
+		expect((await request(app).get("/api/orders").set("Cookie", cookieFor(USER_ROLE.ADMIN))).status).toBe(200);
 		expect(
-			(await request(app).get("/order").set("Cookie", cookieFor(USER_ROLE.MASTER_ADMIN))).status,
+			(await request(app).get("/api/orders").set("Cookie", cookieFor(USER_ROLE.MASTER_ADMIN))).status,
 		).toBe(200);
 	});
 });

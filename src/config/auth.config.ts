@@ -11,6 +11,13 @@ function getJwtSecret(): string {
 	return secret;
 }
 
+function getJwtSecrets(): string[] {
+	const secrets = [process.env.JWT_SECRET, process.env.JWT_KEY]
+		.map((secret) => secret?.trim())
+		.filter((secret): secret is string => Boolean(secret));
+	return [...new Set(secrets)];
+}
+
 function getJwtExpiresIn(): string {
 	return process.env.JWT_EXPIRES_IN || "1d";
 }
@@ -34,4 +41,4 @@ function getAuthCookieOptions(): CookieOptions {
 	};
 }
 
-export { AUTH_COOKIE_NAME, getAuthCookieOptions, getJwtExpiresIn, getJwtSecret };
+export { AUTH_COOKIE_NAME, getAuthCookieOptions, getJwtExpiresIn, getJwtSecret, getJwtSecrets };

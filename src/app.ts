@@ -19,10 +19,12 @@ import { receiptRouter } from "./routes/receipt.router.js";
 
 const app = express();
 const localFrontendUrl = "http://localhost:5173";
-const configuredFrontendUrl = process.env.FRONTEND_URL ?? process.env.APP_URL;
+const configuredFrontendUrls = (process.env.FRONTEND_URL ?? "")
+	.split(",")
+	.map((origin) => origin.trim())
+	.filter(Boolean);
 const allowedOrigins = new Set(
-	[localFrontendUrl, configuredFrontendUrl]
-		.filter((origin): origin is string => Boolean(origin))
+	[localFrontendUrl, ...configuredFrontendUrls]
 		.map((origin) => origin.replace(/\/$/, "")),
 );
 
@@ -62,7 +64,6 @@ app.use("/api/auth", authRouter);
 app.use("/api/products", productRouter);
 app.use("/api/coupons", couponRouter);
 app.use("/api/categories", categoryRouter);
-app.use("/order", orderRouter);
 app.use("/api/orders", receiptRouter);
 app.use("/api/orders", orderRouter);
 app.use("/api/users", userRouter);
@@ -71,5 +72,8 @@ app.use("/api/contact", contactRouter);
 app.use("/api/chatbot", chatbotRouter);
 app.use("/api/kits", kitRouter);
 app.use("/api/metrics", metricsRouter);
+app.use((_req: Request, res: Response) => {
+	res.status(404).json({ message: "Ruta no encontrada" });
+});
 app.use(errorHandler);
 export default app;
