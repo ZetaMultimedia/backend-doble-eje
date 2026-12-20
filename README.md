@@ -13,12 +13,20 @@ Variables usadas:
 - Cloudinary y comprobantes: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_RECEIPTS_FOLDER`, `CLOUDINARY_RECEIPT_MAX_BYTES`, `CLOUDINARY_RECEIPT_MIME_TYPES`.
 - Chatbot: `GROQ_API_KEY`, `GROQ_MODEL`.
 
+## Contrato HTTP
+
+- Ruta canónica de pedidos: `/api/orders`. El alias heredado `/order` fue eliminado; no redirige ni conserva compatibilidad.
+- Las respuestas exitosas y los errores conocidos usan JSON directamente. Los errores conocidos siguen `{ "message": string }`; las validaciones incluyen además `errors`.
+- Los recursos creados se devuelven directamente como objetos JSON; no se agrega un envoltorio `{ data }`.
+- Las listas paginadas usan `{ items, page, limit, total, totalPages }`. Las categorías usan el mismo formato de datos sin envoltorio adicional.
+- Los comprobantes se exponen mediante `/api/orders/:id/receipt`, nunca como URL pública ni `public_id` de Cloudinary.
+
 Ambientes:
 
 - development: `NODE_ENV=development`, `FRONTEND_URL=http://localhost:5173`, base `doble-eje-dev`, carpeta `doble-eje/receipts/development`.
 - staging: `NODE_ENV=staging`, `FRONTEND_URL=https://staging.example.com`, base `doble-eje-staging`, carpeta `doble-eje/receipts/staging`.
 - production: `NODE_ENV=production`, `FRONTEND_URL=https://example.com`, base `doble-eje`, carpeta `doble-eje/receipts/production`.
 
-Si `CLOUDINARY_RECEIPTS_FOLDER` está definida, reemplaza la carpeta calculada según `NODE_ENV`. Los límites por defecto son 5 MB y JPG, PNG, WEBP o PDF.
+Si `CLOUDINARY_RECEIPTS_FOLDER` está definida, reemplaza la carpeta calculada según `NODE_ENV`. Por defecto: `doble-eje/<environment>/payment-receipts`. Los límites por defecto son 5 MB y JPG, PNG, WEBP o PDF.
 
 Comandos: `pnpm run dev`, `pnpm run build`, `pnpm run start` y `pnpm run test`.

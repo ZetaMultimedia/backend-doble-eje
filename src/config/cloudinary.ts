@@ -5,15 +5,9 @@ dotenv.config();
 
 type AppEnvironment = "development" | "staging" | "production";
 
-const DEFAULT_RECEIPTS_FOLDER = "doble-eje/receipts";
+const DEFAULT_RECEIPTS_FOLDER = "doble-eje";
 const DEFAULT_RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_RECEIPT_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
-
-const RECEIPT_FOLDERS: Record<AppEnvironment, string> = {
-  development: `${DEFAULT_RECEIPTS_FOLDER}/development`,
-  staging: `${DEFAULT_RECEIPTS_FOLDER}/staging`,
-  production: `${DEFAULT_RECEIPTS_FOLDER}/production`,
-};
 
 function appEnvironment(): AppEnvironment {
   const value = process.env.NODE_ENV?.trim().toLowerCase();
@@ -40,6 +34,20 @@ function readMimeTypes(value: string | undefined) {
 const environment = appEnvironment();
 const receiptMaxBytes = readPositiveInt(readEnv("CLOUDINARY_RECEIPT_MAX_BYTES"), DEFAULT_RECEIPT_MAX_BYTES);
 
+function getReceiptFolder(): string {
+  const explicit = readEnv("CLOUDINARY_RECEIPTS_FOLDER");
+  if (explicit) return explicit.replace(/\/+$/, "");
+  const legacy = readEnv("CLOUDINARY_ENV_FOLDER");
+  const rawEnvironment =
+    legacy ??
+    process.env.NODE_ENV?.trim() ??
+    "development";
+  const environmentName =
+    rawEnvironment.toLowerCase().replace(/[^a-z0-9_-]/g, "") ||
+    "development";
+  return `${DEFAULT_RECEIPTS_FOLDER}/${environmentName}/payment-receipts`;
+}
+
 cloudinary.config({
   cloud_name: readEnv("CLOUDINARY_CLOUD_NAME"),
   api_key: readEnv("CLOUDINARY_API_KEY"),
@@ -47,10 +55,10 @@ cloudinary.config({
 });
 
 export const receiptUploadConfig = {
-  folder: readEnv("CLOUDINARY_RECEIPTS_FOLDER") ?? RECEIPT_FOLDERS[environment],
+  folder: getReceiptFolder(),
   maxBytes: receiptMaxBytes,
   maxMb: Math.round((receiptMaxBytes / (1024 * 1024)) * 100) / 100,
   mimeTypes: readMimeTypes(readEnv("CLOUDINARY_RECEIPT_MIME_TYPES")),
 } as const;
 
-export { cloudinary, environment };
+export { cloudinary, environment, getReceiptFolder };
