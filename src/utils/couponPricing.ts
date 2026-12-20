@@ -5,6 +5,7 @@ import type { AppliesTo, DiscountType } from "../models/coupon.model.js";
 export interface PricedProduct {
 	id: string;
 	categoryId: string;
+	subcategoryId?: string;
 	price: number;
 }
 
@@ -38,6 +39,7 @@ function matches(rule: DiscountRule, product: PricedProduct) {
 	return (
 		rule.productIds.includes(product.id) ||
 		rule.categoryIds.includes(product.categoryId) ||
+		rule.subcategoryIds.includes(product.subcategoryId ?? "") ||
 		rule.subcategoryIds.includes(product.categoryId)
 	);
 }

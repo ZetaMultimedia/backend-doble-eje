@@ -25,6 +25,7 @@ function validateOrder(req: Request, res: Response, next: NextFunction) {
   }
   const invalidKit = Array.isArray(kits) && kits.some((kit) =>
     !kit ||
+    (!isValidObjectId(kit.kit_id) && !isValidObjectId(kit.rule_id)) ||
     !Array.isArray(kit.components) ||
     kit.components.length === 0 ||
     !Number.isInteger(kit.quantity ?? 1) ||

@@ -32,9 +32,14 @@ interface OrderItem {
 	product_id: Types.ObjectId;
 	name: string;
 	unit_price: number;
+	price?: number;
 	quantity: number;
 	subtotal: number;
 	promo?: string;
+	category_id?: Types.ObjectId;
+	category_name?: string;
+	subcategory_id?: Types.ObjectId;
+	subcategory_name?: string;
 }
 
 interface KitOrderSnapshot {
@@ -104,9 +109,14 @@ const orderItemSchema = new Schema<OrderItem>(
 		product_id: { type: Schema.Types.ObjectId, ref: "Product", required: true },
 		name: { type: String, required: true },
 		unit_price: { type: Number, required: true },
+		price: { type: Number, required: false, min: 0 },
 		quantity: { type: Number, required: true, min: 1 },
 		subtotal: { type: Number, required: true },
 		promo: { type: String, required: false, ref: "Promo", trim: true },
+		category_id: { type: Schema.Types.ObjectId, ref: "Category", required: false },
+		category_name: { type: String, required: false, trim: true },
+		subcategory_id: { type: Schema.Types.ObjectId, ref: "Category", required: false },
+		subcategory_name: { type: String, required: false, trim: true },
 	},
 	{ _id: false },
 );

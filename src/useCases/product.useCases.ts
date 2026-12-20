@@ -128,7 +128,7 @@ export const productUseCases = {
 				changes.subcategory_id = null;
 			} else if (current.subcategory_id) {
 				// Moved to another category: keep the subcategory only if it still fits.
-				const keeps = await productServices.findActiveSubcategory(String(current.subcategory_id));
+				const keeps = await productServices.findActiveSubcategory(toId(current.subcategory_id) as string);
 				if (!keeps || String(keeps.parent_id) !== String(finalCategory)) changes.subcategory_id = null;
 			}
 		}

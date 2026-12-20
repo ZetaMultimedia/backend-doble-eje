@@ -125,7 +125,12 @@ export const couponUseCases = {
 			lines.flatMap((line) => {
 				const product = byId.get(line.product_id);
 				if (!product) return [];
-				const priced = { id: String(product._id), categoryId: String(product.category_id), price: product.price };
+				const priced = {
+					id: String(product._id),
+					categoryId: String(product.category_id),
+					subcategoryId: product.subcategory_id ? String(product.subcategory_id) : undefined,
+					price: product.price,
+				};
 				return [{ product: priced, quantity: line.quantity }];
 			});
 		const kitLines: KitLine[] = kits.map((kit) => ({ quantity: kit.quantity, components: toLines(kit.components) }));

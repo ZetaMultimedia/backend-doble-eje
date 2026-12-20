@@ -2,7 +2,7 @@ import { isValidObjectId, Types } from "mongoose";
 import { CategoryModel } from "../models/category.model.js";
 import { Kit, KitCompatibilityRule, KitModel } from "../models/kit.model.js";
 import { productServices } from "../services/product.service.js";
-import { productSubcategoryId, ruleSubcategoryIds } from "../utils/compatibility.js";
+import { productSubcategoryId, ruleSubcategoryIds, toId } from "../utils/compatibility.js";
 
 interface RequestedComponent {
 	product_id: string;
@@ -32,11 +32,15 @@ interface ValidationResult {
 		unit_price: number;
 		subtotal: number;
 		subcategory_id: string | null;
+		category_id: string | null;
+		category_name: string | null;
+		subcategory_name: string | null;
 	}[];
 	total: number;
 	currency: string | null;
 	quantity: number;
 	errors: ValidationError[];
+	kit_name?: string;
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -201,6 +205,13 @@ export const kitUseCases = {
 				unit_price: product.price,
 				subtotal: round2(product.price * requiredQuantity),
 				subcategory_id: subcategoryId,
+				category_id: toId(product.category_id),
+				category_name: typeof product.category_id === "object" && product.category_id && "name" in product.category_id
+					? String((product.category_id as { name?: unknown }).name ?? "")
+					: null,
+				subcategory_name: typeof product.subcategory_id === "object" && product.subcategory_id && "name" in product.subcategory_id
+					? String((product.subcategory_id as { name?: unknown }).name ?? "")
+					: null,
 			});
 		}
 
@@ -268,7 +279,7 @@ export const kitUseCases = {
 						const matchingQuantity = components
 							.filter((component) => component.subcategory_id === subcategoryId)
 							.reduce((sum, component) => sum + component.quantity, 0);
-						if (matchingQuantity < neededQuantity) {
+						if (matchingQuantity < neededQuantity * kitQuantity) {
 							errors.push({
 								code: "MISSING-SUBCATEGORY",
 								message: "Falta una combinación requerida",
@@ -287,6 +298,7 @@ export const kitUseCases = {
 			currency,
 			quantity: kitQuantity,
 			errors,
+			kit_name: kit?.name,
 		};
 	},
 };
