@@ -47,10 +47,10 @@ beforeAll(async () => {
 	const item = { product_id: productId, name: "Rueda", unit_price: 100, quantity: 2, subtotal: 200 };
 	const base = { user_id: clientId, items: [item], total: 200, currency: "ARS", payment_method: "DIRECT_WIRE" };
 	const [paid] = await OrderModel.create([
-		{ ...base, status: "PAID", payment_method: "CASH", coupon: "VERANO" },
-		{ ...base, status: "PAID", kits: [{ quantity: 1, currency: "ARS", total: 200, components: [item] }] },
-		{ ...base, status: "PENDING" },
-		{ ...base, status: "CANCELLED" },
+		{ ...base, status: "PAID", payment_status: "APPROVED", payment_method: "CASH", coupon: "VERANO" },
+		{ ...base, status: "PAID", payment_status: "APPROVED", kits: [{ quantity: 1, currency: "ARS", total: 200, components: [item] }] },
+		{ ...base, status: "PENDING", payment_status: "PENDING" },
+		{ ...base, status: "CANCELLED", payment_status: "CANCELLED" },
 	]);
 
 	const zone = await ZoneModel.create({
@@ -84,6 +84,7 @@ describe("GET /api/metrics", () => {
 		expect(body.reservations).toEqual({ orders: 1, units: 2 });
 		expect(body.payments).toHaveLength(4);
 		expect(body.coupons).toEqual([{ code: "VERANO", paymentMethod: "CASH", currency: "ARS", orders: 1, revenue: 200, discount: 0 }]);
+	});
 
 	it("never turns a pending order into a sale through filters", async () => {
 		const { body } = await get("summary?status=PENDING");

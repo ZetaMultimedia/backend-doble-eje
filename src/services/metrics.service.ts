@@ -11,16 +11,11 @@ type OrderMatch = QueryFilter<Order>;
 
 const TIMEZONE = "America/Argentina/Tucuman";
 
-// payment_status lo va a guardar la tarjeta de pagos. Mientras no exista, un
-// pedido sin ese dato se toma como PENDING. Si usa otro nombre, cambiarlo acá.
-const PAYMENT_METHOD = { $cond: ["$cash_payment", "CASH", "DIRECT_WIRE"] };
+const PAYMENT_METHOD = paymentMethodExpression;
 const PAYMENT_STATUS = {
 	$switch: {
 		branches: [
-			{ case: { $eq: ["$status", ORDER_STATUS.CANCELLED] }, then: "CANCELLED" },
 			{ case: { $eq: ["$payment_status", "REJECTED"] }, then: "REJECTED" },
-			// Solo el pedido PAID está confirmado: un comprobante enviado no alcanza.
-			{ case: { $eq: ["$status", ORDER_STATUS.PAID] }, then: "APPROVED" },
 		],
 		default: { $ifNull: ["$payment_status", "PENDING"] },
 	},

@@ -102,8 +102,6 @@ describe("POST /api/orders payment method", () => {
 	it("defaults to a pending cash payment", async () => {
 		const created = await newOrder();
 		expect(created).toMatchObject({ payment_method: "CASH", payment_status: "PENDING", status: "PENDING" });
-		expect(created).not.toHaveProperty("cash_payment");
-		expect(created).not.toHaveProperty("mercadopago_payment_id");
 	});
 
 	it("accepts a direct transfer", async () => {
@@ -112,7 +110,7 @@ describe("POST /api/orders payment method", () => {
 	});
 
 	it("rejects an unknown method and never lets the client set the payment status", async () => {
-		const bad = await order({ items: [{ product_id: taladro, quantity: 1 }], payment_method: "MERCADOPAGO" });
+		const bad = await order({ items: [{ product_id: taladro, quantity: 1 }], payment_method: "CRYPTO" });
 		expect(bad.status).toBe(400);
 		expect(bad.body.errors[0].field).toBe("payment_method");
 
@@ -220,13 +218,13 @@ describe("PATCH /api/orders/:id/payment", () => {
 	});
 });
 
-describe("PATCH /api/orders/:id/status keeps the payment in sync", () => {
-	it("PAID approves the payment", async () => {
+describe("PATCH /api/orders/:id/status separates fulfillment and payment", () => {
+	it("PAID does not change payment status", async () => {
 		const { _id } = await newOrder();
 		const res = await setStatus(_id, "PAID");
 		expect(res.status).toBe(200);
-		expect(res.body).toMatchObject({ status: "PAID", payment_status: "APPROVED" });
-		expect(res.body.payment_history[0]).toMatchObject({ from: "PENDING", to: "APPROVED" });
+		expect(res.body).toMatchObject({ status: "PAID", payment_status: "PENDING" });
+		expect(res.body.payment_history).toEqual([]);
 	});
 
 	it("CANCELLED cancels the payment and gives the stock back once", async () => {
@@ -259,7 +257,7 @@ describe("GET /api/orders/:id/tracking", () => {
 
 		const mine = await request(app).get(`/api/orders/${_id}/tracking`).set("Cookie", sessions.client);
 		expect(mine.status).toBe(200);
-		expect(mine.body).toMatchObject({ status: "PENDING_PAYMENT", delivery_address: null, delivery_zone: null });
+		expect(mine.body).toMatchObject({ status: "PENDING", delivery_address: null, delivery_zone: null });
 		expect(mine.body).not.toHaveProperty("items");
 		expect(mine.body).not.toHaveProperty("payment_history");
 
@@ -300,7 +298,7 @@ describe("GET /api/orders/:id/tracking", () => {
 });
 
 describe("orders saved before payment_method existed", () => {
-	it("still count as cash or transfer in the coupon impact and the metrics", async () => {
+	it("count missing payment_method as CASH in the coupon impact and the metrics", async () => {
 		await CouponModel.create({
 			name: "VIEJO",
 			discountType: "percentage",
@@ -310,11 +308,11 @@ describe("orders saved before payment_method existed", () => {
 			expiration: new Date(Date.now() + 86_400_000),
 		});
 		const coupon = await CouponModel.findOne({ name: "VIEJO" });
-		const base = { user_id: new Types.ObjectId(clientId), items: [], currency: "ARS", coupon: "VIEJO", status: "PAID" };
+		const base = { user_id: new Types.ObjectId(clientId), items: [], currency: "ARS", coupon: "VIEJO", status: "PAID", payment_status: "APPROVED" };
 		// Raw inserts, like the documents already in the database.
 		await OrderModel.collection.insertMany([
-			{ ...base, total: 1000, cash_payment: true, createdAt: new Date() },
-			{ ...base, total: 400, cash_payment: false, createdAt: new Date() },
+			{ ...base, total: 1000, createdAt: new Date() },
+			{ ...base, total: 400, payment_method: "DIRECT_WIRE", createdAt: new Date() },
 		]);
 
 		const impact = await request(app).get(`/api/coupons/${coupon!._id}/impact`).set("Cookie", sessions.admin);

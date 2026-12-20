@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 
 import { metricsServices, OrderMatch } from "../services/metrics.service.js";
+import { PAYMENT_METHOD } from "../models/order.model.js";
 import { paymentMethodFilter } from "../utils/payment.js";
 
 interface MetricsFilters {
@@ -9,7 +10,7 @@ interface MetricsFilters {
 	zone?: string;
 	customer?: string;
 	product?: string;
-	method?: "CASH" | "DIRECT_WIRE";
+	method?: PAYMENT_METHOD;
 	kit?: string;
 	status?: "PENDING" | "RECEIPT_SENT" | "IN_REVIEW" | "APPROVED" | "REJECTED" | "CANCELLED";
 	limit?: number;
@@ -46,7 +47,7 @@ async function buildMatch(filters: MetricsFilters): Promise<OrderMatch> {
 	}
 	if (customer) match.user_id = new Types.ObjectId(customer);
 	if (product) match["items.product_id"] = new Types.ObjectId(product);
-	if (method) match.cash_payment = method === "CASH" ? true : { $ne: true };
+	if (method) match.$or = paymentMethodFilter(method);
 	if (kit) match["kits.kit_id"] = new Types.ObjectId(kit);
 	if (status) match.$expr = metricsServices.paymentStatusIs(status);
 	if (zone) {
