@@ -8,6 +8,7 @@ let app: App;
 let CategoryModel: typeof import("../src/models/category.model").CategoryModel;
 let ProductModel: typeof import("../src/models/product.model").ProductModel;
 let KitModel: typeof import("../src/models/kit.model").KitModel;
+let OrderModel: typeof import("../src/models/order.model").OrderModel;
 let UserModel: typeof import("../src/models/user.model").UserModel;
 let USER_ROLE: typeof import("../src/models/user.model").USER_ROLE;
 let signAccessToken: typeof import("../src/utils/token").signAccessToken;
@@ -103,6 +104,7 @@ beforeAll(async () => {
 	({ CategoryModel } = await import("../src/models/category.model"));
 	({ ProductModel } = await import("../src/models/product.model"));
 	({ KitModel } = await import("../src/models/kit.model"));
+	({ OrderModel } = await import("../src/models/order.model"));
 	({ UserModel, USER_ROLE } = await import("../src/models/user.model"));
 	({ signAccessToken } = await import("../src/utils/token"));
 	app = (await import("../src/app")).default;
@@ -122,6 +124,7 @@ beforeEach(async () => {
 		CategoryModel.deleteMany({}),
 		ProductModel.deleteMany({}),
 		KitModel.deleteMany({}),
+		OrderModel.deleteMany({}),
 	]);
 	ids.taladros = await category("Taladros");
 	ids.baterias = await category("Baterías");
@@ -334,6 +337,69 @@ describe("GET /api/products/:id/compatible", () => {
 		expect((await request(app).get(url).query({ kit_id: new Types.ObjectId().toString() })).status).toBe(404);
 		expect((await request(app).get(`/api/products/${products.bateriaInactiva}/compatible`)).status).toBe(404);
 		expect((await request(app).get("/api/products/no-es-id/compatible")).status).toBe(400);
+	});
+});
+
+describe("POST /api/orders with kits", () => {
+	const createOrder = (body: object) =>
+		request(app).post("/api/orders").set("Cookie", sessions.client).send(body);
+
+	it("persists an immutable kit snapshot with current prices and taxonomy", async () => {
+		const kit = await createKit();
+		const res = await createOrder({
+			kits: [{
+				kit_id: kit.body._id,
+				quantity: 2,
+				components: [
+					{ product_id: products.taladro18, quantity: 1 },
+					{ product_id: products.bateria18, quantity: 2 },
+				],
+			}],
+			total: 1,
+		});
+
+		expect(res.status).toBe(201);
+		expect(res.body.kits[0]).toMatchObject({
+			kit_id: kit.body._id,
+			name: "Kit 18V",
+			quantity: 2,
+			currency: "ARS",
+			total: 180000,
+		});
+		expect(res.body.kits[0].components).toEqual(expect.arrayContaining([
+			expect.objectContaining({
+				product_id: products.taladro18,
+				name: "Taladro 18V",
+				quantity: 2,
+				price: 50000,
+				category_id: ids.taladros,
+				subcategory_id: ids.taladros18,
+			}),
+		]));
+	});
+
+	it("revalidates modified rules and rejects missing kit ids", async () => {
+		const kit = await createKit();
+		await KitModel.updateOne(
+			{ _id: kit.body._id },
+			{ compatibility: { requiredSubcategoryIds: [ids.cargadores18] } },
+		);
+
+		const changed = await createOrder({
+			kits: [{
+				kit_id: kit.body._id,
+				components: [
+					{ product_id: products.taladro18, quantity: 1 },
+					{ product_id: products.bateria18, quantity: 1 },
+				],
+			}],
+		});
+		expect(changed.status).toBe(400);
+
+		const missingId = await createOrder({
+			kits: [{ components: [{ product_id: products.taladro18, quantity: 1 }] }],
+		});
+		expect(missingId.status).toBe(400);
 	});
 });
 

@@ -74,6 +74,9 @@ export const orderUseCases = {
 		}
 
 		for (const requestedKit of requestedKits) {
+			if (!requestedKit.kit_id && !requestedKit.rule_id) {
+				throw new Error("KIT-VALIDATION");
+			}
 			const validation = await kitUseCases.validate({
 				kit_id: requestedKit.kit_id,
 				rule_id: requestedKit.rule_id,
@@ -94,12 +97,22 @@ export const orderUseCases = {
 					product_id: new Types.ObjectId(component.product_id),
 					name: component.name,
 					unit_price: component.unit_price,
+					price: component.unit_price,
 					quantity: snapshotQuantity,
 					subtotal: component.subtotal,
+					category_id: component.category_id ? new Types.ObjectId(component.category_id) : undefined,
+					category_name: component.category_name ?? undefined,
+					subcategory_id: component.subcategory_id
+						? new Types.ObjectId(component.subcategory_id)
+						: undefined,
+					subcategory_name: component.subcategory_name ?? undefined,
 				});
 			}
 			kits.push({
-				kit_id: requestedKit.kit_id ? new Types.ObjectId(requestedKit.kit_id) : undefined,
+				kit_id: requestedKit.kit_id || requestedKit.rule_id
+					? new Types.ObjectId(requestedKit.kit_id ?? requestedKit.rule_id)
+					: undefined,
+				name: validation.kit_name,
 				quantity: validation.quantity,
 				currency: validation.currency as never,
 				total: validation.total,

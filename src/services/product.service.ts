@@ -25,7 +25,9 @@ export const productServices = {
 		return { items, total };
 	},
 	findById: async (id: string) => {
-		return await ProductModel.findById(id).populate("category_id", "name");
+		return await ProductModel.findById(id)
+			.populate("category_id", "name")
+			.populate("subcategory_id", "name");
 	},
 	create: async (product: NewProduct) => {
 		return await ProductModel.create(product);
