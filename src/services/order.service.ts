@@ -39,13 +39,7 @@ export const orderServices = {
 	) => {
 		const at = new Date();
 		const payment =
-			to === ORDER_STATUS.PAID || to === ORDER_STATUS.PAYMENT_CONFIRMED ||
-			to === ORDER_STATUS.PREPARING || to === ORDER_STATUS.SCHEDULED || to === ORDER_STATUS.IN_DISTRIBUTION ||
-			to === ORDER_STATUS.DELIVERED
-				? PAYMENT_STATUS.APPROVED
-				: to === ORDER_STATUS.CANCELLED
-					? PAYMENT_STATUS.CANCELLED
-					: undefined;
+			to === ORDER_STATUS.CANCELLED ? PAYMENT_STATUS.CANCELLED : undefined;
 		const update: UpdateQuery<Order> = {
 			status: to,
 			...(delivery && delivery),

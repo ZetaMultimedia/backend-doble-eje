@@ -222,24 +222,17 @@ export const orderUseCases = {
 		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
 		const order = await orderServices.getById(id);
 		if (!order) throw new Error("ORDER-NOT-FOUND");
-			const canonical = (value: ORDER_STATUS): ORDER_STATUS => {
-				if (value === ORDER_STATUS.PENDING_PAYMENT) return ORDER_STATUS.PENDING;
-				if (value === ORDER_STATUS.PAYMENT_CONFIRMED) return ORDER_STATUS.PAID;
-				return value;
-			};
 			const transitions: Record<ORDER_STATUS, ORDER_STATUS[]> = {
-				PENDING: [ORDER_STATUS.PENDING, ORDER_STATUS.PENDING_PAYMENT, ORDER_STATUS.PAID, ORDER_STATUS.PAYMENT_CONFIRMED, ORDER_STATUS.CANCELLED],
-				PENDING_PAYMENT: [ORDER_STATUS.PENDING, ORDER_STATUS.PENDING_PAYMENT, ORDER_STATUS.PAID, ORDER_STATUS.PAYMENT_CONFIRMED, ORDER_STATUS.CANCELLED],
+				PENDING: [ORDER_STATUS.PENDING, ORDER_STATUS.PAID, ORDER_STATUS.CANCELLED],
 				PAID: [ORDER_STATUS.PREPARING, ORDER_STATUS.CANCELLED],
-				PAYMENT_CONFIRMED: [ORDER_STATUS.PREPARING, ORDER_STATUS.CANCELLED],
 				PREPARING: [ORDER_STATUS.SCHEDULED, ORDER_STATUS.CANCELLED],
 				SCHEDULED: [ORDER_STATUS.IN_DISTRIBUTION, ORDER_STATUS.CANCELLED],
 				IN_DISTRIBUTION: [ORDER_STATUS.DELIVERED, ORDER_STATUS.CANCELLED],
 				DELIVERED: [],
 				CANCELLED: [],
 			};
-			const current = canonical(order.status);
-			const target = canonical(status);
+			const current = order.status;
+			const target = status;
 			const allowed = transitions[current] as string[] | undefined;
 			if (!allowed?.includes(target) && !allowed?.includes(status)) throw new Error("INVALID-TRANSITION");
 			let deliveryZoneId: Types.ObjectId | undefined;
@@ -324,13 +317,8 @@ export const orderUseCases = {
 			throw new Error("ORDER-FORBIDDEN");
 		}
 
-		const status = order.status === ORDER_STATUS.PAID
-			? "PAYMENT_CONFIRMED"
-			: order.status === ORDER_STATUS.PENDING
-				? "PENDING_PAYMENT"
-				: order.status;
 		return {
-			status,
+			status: order.status,
 			scheduled_delivery_date: order.scheduled_delivery_date ?? null,
 			scheduled_delivery_day: order.scheduled_delivery_day ?? null,
 			delivery_address: order.delivery_address ?? null,
