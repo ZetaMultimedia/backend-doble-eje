@@ -2,6 +2,8 @@ import { body, param, query } from "express-validator";
 import { INQUIRY_STATUS, INQUIRY_TYPE } from "../models/inquiry.model.js";
 
 const PHONE_PATTERN = /^[0-9+()\s-]{6,30}$/;
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_AVAILABILITY_WINDOWS = 5;
 
 // Text fields: trimmed and without control characters (new lines in the
 // message are kept). React escapes the text when it shows it.
@@ -9,9 +11,28 @@ const text = (field: string) => body(field).isString().trim().stripLow(true);
 
 function isTodayOrLater(value: Date) {
 	const today = new Date();
-	const todayDate = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+	const todayDate = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
 	const valueDate = Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
 	return valueDate >= todayDate;
+}
+
+function minimumVisitDate() {
+	const today = new Date();
+	return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 2));
+}
+
+function isValidCalendarDate(value: string) {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+	if (!match) return false;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const date = new Date(Date.UTC(year, month - 1, day));
+	return (
+		date.getUTCFullYear() === year &&
+		date.getUTCMonth() === month - 1 &&
+		date.getUTCDate() === day
+	);
 }
 
 const createInquiryBody = [
@@ -57,6 +78,59 @@ const createInquiryBody = [
 		.optional({ values: "falsy" })
 		.isLength({ max: 50 })
 		.withMessage("El horario preferido puede tener hasta 50 caracteres"),
+	body("availabilityWindows")
+		.customSanitizer((value) => {
+			if (typeof value !== "string") return value;
+			try {
+				return JSON.parse(value);
+			} catch {
+				return value;
+			}
+		})
+		.if((_value, { req }) => req.body?.type === INQUIRY_TYPE.VISIT)
+		.isArray({ min: 1, max: MAX_AVAILABILITY_WINDOWS })
+		.withMessage("Elegí entre 1 y 5 opciones de disponibilidad"),
+	body("availabilityWindows")
+		.optional({ values: "falsy" })
+		.custom((windows, { req }) => {
+			if (req.body?.type !== INQUIRY_TYPE.VISIT) return true;
+			if (windows === undefined) return true;
+			if (!Array.isArray(windows) || windows.length > MAX_AVAILABILITY_WINDOWS) return false;
+			const seen = new Set<string>();
+			const minimumDate = minimumVisitDate();
+			for (const window of windows) {
+				if (
+					!window ||
+					typeof window !== "object" ||
+					Object.keys(window).some((key) => !["date", "timeFrom", "timeTo"].includes(key))
+				) {
+					return false;
+				}
+				if (
+					typeof window.date !== "string" ||
+					typeof window.timeFrom !== "string" ||
+					typeof window.timeTo !== "string" ||
+					!isValidCalendarDate(window.date) ||
+					!TIME_PATTERN.test(window.timeFrom) ||
+					!TIME_PATTERN.test(window.timeTo) ||
+					window.timeFrom >= window.timeTo
+				) {
+					return false;
+				}
+				const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(window.date);
+				if (!dateParts) return false;
+				const year = Number(dateParts[1]);
+				const month = Number(dateParts[2]);
+				const day = Number(dateParts[3]);
+				const date = new Date(Date.UTC(year, month - 1, day));
+				if (date < minimumDate) return false;
+				const key = `${window.date}|${window.timeFrom}|${window.timeTo}`;
+				if (seen.has(key)) return false;
+				seen.add(key);
+			}
+			return true;
+		})
+		.withMessage("Las opciones deben tener fecha desde dentro de 2 días y un horario válido"),
 	text("message")
 		.isLength({ min: 10, max: 1000 })
 		.withMessage("El mensaje debe tener entre 10 y 1000 caracteres"),
