@@ -1,7 +1,9 @@
 import { isValidObjectId, Types } from "mongoose";
 import { INQUIRY_STATUS, INQUIRY_TYPE, type AvailabilityWindow } from "../models/inquiry.model.js";
+import { NOTIFICATION_EVENT } from "../models/notification.model.js";
 import { inquiryAttachmentStorage } from "../services/inquiryAttachmentStorage.service.js";
 import { inquiryServices } from "../services/inquiry.service.js";
+import { notificationEventService } from "../services/notificationEvent.service.js";
 import {
 	type UploadedInquiryAttachmentFile,
 	validateInquiryAttachmentFiles,
@@ -96,6 +98,20 @@ export const inquiryUseCases = {
 		if (changes.scheduledVisitAt !== undefined) allowed.scheduledVisitAt = changes.scheduledVisitAt;
 		const inquiry = await inquiryServices.update(id, allowed);
 		if (!inquiry) throw new Error("INQUIRY-NOT-FOUND");
+		if (inquiry.userId && changes.scheduledVisitAt) {
+			void notificationEventService
+				.emit({
+					userId: String(inquiry.userId),
+					event: NOTIFICATION_EVENT.VISIT_CONFIRMED,
+					data: {
+						inquiryId: String(inquiry._id),
+						scheduledVisitAt: changes.scheduledVisitAt.toISOString(),
+					},
+					scheduledAt: changes.scheduledVisitAt,
+					dedupeKey: `visit:${String(inquiry._id)}:${changes.scheduledVisitAt.toISOString()}`,
+				})
+				.catch((error) => console.error("Error al crear notificación de visita", error));
+		}
 		return inquiry;
 	},
 };
