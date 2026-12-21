@@ -13,6 +13,8 @@ interface StoredInquiry {
 	preferredTime?: string;
 	scheduledVisitAt?: Date;
 	message: string;
+	userId?: string;
+	attachments: object[];
 	status: string;
 	notes: string;
 	createdAt: Date;
@@ -22,6 +24,11 @@ const db = vi.hoisted(() => ({
 	users: [] as { _id: string; email: string; role: string; active: boolean }[],
 	inquiries: [] as StoredInquiry[],
 	nextId: 1,
+}));
+const attachmentStorage = vi.hoisted(() => ({
+	upload: vi.fn(),
+	remove: vi.fn(),
+	fetch: vi.fn(),
 }));
 
 const newId = () => String(db.nextId++).padStart(24, "a");
@@ -84,6 +91,10 @@ vi.mock("../src/services/inquiry.service.js", () => ({
 	},
 }));
 
+vi.mock("../src/services/inquiryAttachmentStorage.service.js", () => ({
+	inquiryAttachmentStorage: attachmentStorage,
+}));
+
 process.env.JWT_SECRET = "test-secret";
 process.env.JWT_EXPIRES_IN = "1h";
 // High enough for this file; the limit itself is tested in contact.rateLimit.test.ts.
@@ -119,6 +130,18 @@ beforeEach(() => {
 	db.users.length = 0;
 	db.inquiries.length = 0;
 	db.nextId = 1;
+	attachmentStorage.upload.mockImplementation(
+		async (file: { displayName: string; size: number; mimetype: string; resourceType: "image" | "raw" }) => ({
+			displayName: file.displayName,
+			bytes: file.size,
+			mimeType: file.mimetype,
+			publicId: `test/${file.displayName}`,
+			resourceType: file.resourceType,
+		}),
+	);
+	attachmentStorage.remove.mockResolvedValue(undefined);
+	attachmentStorage.fetch.mockResolvedValue(Buffer.from("attachment"));
+	attachmentStorage.fetch.mockClear();
 });
 
 describe("POST /api/contact", () => {
@@ -139,6 +162,145 @@ describe("POST /api/contact", () => {
 			status: "NEW",
 			notes: "",
 		});
+	});
+
+	it("rejects attachments from anonymous users", async () => {
+		const res = await request(app)
+			.post("/api/contact")
+			.field(validInquiry)
+			.attach("attachments", Buffer.from("%PDF-test"), {
+				filename: "document.pdf",
+				contentType: "application/pdf",
+			});
+
+		expect(res.status).toBe(401);
+		expect(db.inquiries).toHaveLength(0);
+	});
+
+	it("persists the authenticated owner and two attachments", async () => {
+		const cookie = sessionFor(USER_ROLE.CLIENT);
+		const res = await request(app)
+			.post("/api/contact")
+			.set("Cookie", cookie)
+			.field(validInquiry)
+			.attach("attachments", Buffer.from("%PDF-one"), {
+				filename: "one.pdf",
+				contentType: "application/pdf",
+			})
+			.attach("attachments", Buffer.from("%PDF-two"), {
+				filename: "two.pdf",
+				contentType: "application/pdf",
+			});
+
+		expect(res.status).toBe(201);
+		expect(db.inquiries[0].userId).toBeDefined();
+		expect(db.inquiries[0].attachments).toHaveLength(2);
+	});
+
+	it("returns 400 for an unsupported attachment type", async () => {
+		const res = await request(app)
+			.post("/api/contact")
+			.set("Cookie", sessionFor(USER_ROLE.CLIENT))
+			.field(validInquiry)
+			.attach("attachments", Buffer.from("plain text"), {
+				filename: "notes.txt",
+				contentType: "text/plain",
+			});
+
+		expect(res.status).toBe(400);
+		expect(res.body.message).toBe("Archivo adjunto inválido");
+	});
+
+	it("returns 400 when more than two attachments are sent", async () => {
+		const agent = request(app).post("/api/contact").set("Cookie", sessionFor(USER_ROLE.CLIENT));
+		const res = await agent
+			.field(validInquiry)
+			.attach("attachments", Buffer.from("%PDF-one"), {
+				filename: "one.pdf",
+				contentType: "application/pdf",
+			})
+			.attach("attachments", Buffer.from("%PDF-two"), {
+				filename: "two.pdf",
+				contentType: "application/pdf",
+			})
+			.attach("attachments", Buffer.from("%PDF-three"), {
+				filename: "three.pdf",
+				contentType: "application/pdf",
+			});
+
+		expect(res.status).toBe(400);
+	});
+
+	it("returns 500 when attachment storage fails", async () => {
+		attachmentStorage.upload.mockRejectedValue(new Error("INQUIRY-ATTACHMENT-STORAGE-UNAVAILABLE"));
+		const res = await request(app)
+			.post("/api/contact")
+			.set("Cookie", sessionFor(USER_ROLE.CLIENT))
+			.field(validInquiry)
+			.attach("attachments", Buffer.from("%PDF-test"), {
+				filename: "document.pdf",
+				contentType: "application/pdf",
+			});
+
+		expect(res.status).toBe(500);
+		expect(res.body.message).toBe("Error interno del servidor");
+	});
+
+	it("lets only the inquiry owner and admins retrieve an attachment", async () => {
+		const ownerCookie = sessionFor(USER_ROLE.CLIENT);
+		const created = await request(app)
+			.post("/api/contact")
+			.set("Cookie", ownerCookie)
+			.field(validInquiry)
+			.attach("attachments", Buffer.from("%PDF-test"), {
+				filename: "documento.pdf",
+				contentType: "application/pdf",
+			});
+		const inquiryId = db.inquiries[0]._id;
+		const owner = await request(app)
+			.get(`/api/contact/${inquiryId}/attachments/0`)
+			.set("Cookie", ownerCookie);
+		expect(created.status).toBe(201);
+		expect(owner.status).toBe(200);
+		expect(owner.body.toString()).toBe("attachment");
+		expect(owner.headers["content-disposition"]).toContain("documento.pdf");
+		expect(owner.headers["content-type"]).toMatch(/^application\/pdf/);
+
+		const otherClient = await request(app)
+			.get(`/api/contact/${inquiryId}/attachments/0`)
+			.set("Cookie", sessionFor(USER_ROLE.CLIENT));
+		expect(otherClient.status).toBe(404);
+		expect(attachmentStorage.fetch).toHaveBeenCalledTimes(1);
+
+		const admin = await request(app)
+			.get(`/api/contact/${inquiryId}/attachments/0`)
+			.set("Cookie", sessionFor(USER_ROLE.ADMIN));
+		expect(admin.status).toBe(200);
+		expect(attachmentStorage.fetch).toHaveBeenCalledTimes(2);
+
+		const invalidIndex = await request(app)
+			.get(`/api/contact/${inquiryId}/attachments/1`)
+			.set("Cookie", ownerCookie);
+		expect(invalidIndex.status).toBe(404);
+		expect(attachmentStorage.fetch).toHaveBeenCalledTimes(2);
+
+		const anonymous = await request(app).get(`/api/contact/${inquiryId}/attachments/0`);
+		expect(anonymous.status).toBe(401);
+		expect(attachmentStorage.fetch).toHaveBeenCalledTimes(2);
+
+		const malformedId = await request(app)
+			.get("/api/contact/not-an-id/attachments/0")
+			.set("Cookie", ownerCookie);
+		expect(malformedId.status).toBe(400);
+		expect(attachmentStorage.fetch).toHaveBeenCalledTimes(2);
+
+		for (const malformedIndex of [" ", "0x0", "1.0", "-1"]) {
+			const response = await request(app)
+				.get(`/api/contact/${inquiryId}/attachments/${encodeURIComponent(malformedIndex)}`)
+				.set("Cookie", ownerCookie);
+			expect(response.status).toBe(404);
+		}
+		expect(attachmentStorage.fetch).toHaveBeenCalledTimes(2);
 	});
 
 	it("saves a visit request with phone, date and time", async () => {

@@ -8,6 +8,15 @@ type AppEnvironment = "development" | "staging" | "production";
 const DEFAULT_RECEIPTS_FOLDER = "doble-eje";
 const DEFAULT_RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_RECEIPT_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const DEFAULT_INQUIRY_ATTACHMENT_MAX_FILES = 2;
+const DEFAULT_INQUIRY_ATTACHMENT_MIME_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
 
 function appEnvironment(): AppEnvironment {
   const value = process.env.NODE_ENV?.trim().toLowerCase();
@@ -33,6 +42,18 @@ function readMimeTypes(value: string | undefined) {
 
 const environment = appEnvironment();
 const receiptMaxBytes = readPositiveInt(readEnv("CLOUDINARY_RECEIPT_MAX_BYTES"), DEFAULT_RECEIPT_MAX_BYTES);
+const inquiryAttachmentMaxBytes = readPositiveInt(
+  readEnv("CLOUDINARY_CONTACT_MAX_BYTES"),
+  DEFAULT_RECEIPT_MAX_BYTES,
+);
+const inquiryAttachmentMaxFiles = readPositiveInt(
+  readEnv("CLOUDINARY_CONTACT_MAX_FILES"),
+  DEFAULT_INQUIRY_ATTACHMENT_MAX_FILES,
+);
+const boundedInquiryAttachmentMaxFiles = Math.min(
+  inquiryAttachmentMaxFiles,
+  DEFAULT_INQUIRY_ATTACHMENT_MAX_FILES,
+);
 
 function getReceiptFolder(): string {
   const explicit = readEnv("CLOUDINARY_RECEIPTS_FOLDER");
@@ -48,6 +69,12 @@ function getReceiptFolder(): string {
   return `${DEFAULT_RECEIPTS_FOLDER}/${environmentName}/payment-receipts`;
 }
 
+function getInquiryAttachmentFolder(): string {
+  const explicit = readEnv("CLOUDINARY_CONTACT_FOLDER");
+  if (explicit) return explicit.replace(/\/+$/, "");
+  return `${DEFAULT_RECEIPTS_FOLDER}/${environment}/contact-inquiries`;
+}
+
 cloudinary.config({
   cloud_name: readEnv("CLOUDINARY_CLOUD_NAME"),
   api_key: readEnv("CLOUDINARY_API_KEY"),
@@ -61,4 +88,14 @@ export const receiptUploadConfig = {
   mimeTypes: readMimeTypes(readEnv("CLOUDINARY_RECEIPT_MIME_TYPES")),
 } as const;
 
-export { cloudinary, environment, getReceiptFolder };
+export const inquiryAttachmentUploadConfig = {
+  folder: getInquiryAttachmentFolder(),
+  maxBytes: inquiryAttachmentMaxBytes,
+  maxMb: Math.round((inquiryAttachmentMaxBytes / (1024 * 1024)) * 100) / 100,
+  maxFiles: boundedInquiryAttachmentMaxFiles,
+  mimeTypes: readMimeTypes(
+    readEnv("CLOUDINARY_CONTACT_MIME_TYPES") ?? DEFAULT_INQUIRY_ATTACHMENT_MIME_TYPES.join(","),
+  ),
+} as const;
+
+export { cloudinary, environment, getInquiryAttachmentFolder, getReceiptFolder };
