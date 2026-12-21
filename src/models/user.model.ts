@@ -5,6 +5,8 @@ enum USER_ROLE {
 	MASTER_ADMIN = "MASTER_ADMIN",
 	ADMIN = "ADMIN",
 	CLIENT = "CLIENT",
+	DRIVER = "DRIVER",
+	CONTRACTOR = "CONTRACTOR",
 }
 
 interface User {
