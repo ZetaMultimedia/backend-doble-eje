@@ -81,6 +81,13 @@ cloudinary.config({
   api_secret: readEnv("CLOUDINARY_API_SECRET"),
 });
 
+// Without the three credentials the SDK fails before reaching Cloudinary: the
+// uploads check this first and answer 503 instead of an internal error.
+export function isCloudinaryConfigured() {
+  const { cloud_name, api_key, api_secret } = cloudinary.config();
+  return Boolean(cloud_name && api_key && api_secret);
+}
+
 export const receiptUploadConfig = {
   folder: getReceiptFolder(),
   maxBytes: receiptMaxBytes,

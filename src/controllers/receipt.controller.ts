@@ -16,6 +16,7 @@ const ERRORS: Record<string, [number, string]> = {
 	"RECEIPT-CONTENT-MISMATCH": [415, "El contenido del archivo no coincide con su formato"],
 	"RECEIPT-FILE-TOO-LARGE": [413, "El archivo supera el tamaño máximo permitido"],
 	"RECEIPT-STORAGE-UNAVAILABLE": [502, "No pudimos procesar el archivo. Probá de nuevo más tarde"],
+	"RECEIPT-STORAGE-NOT-CONFIGURED": [503, "La carga de comprobantes no está disponible en este momento"],
 };
 
 function sendReceiptError(

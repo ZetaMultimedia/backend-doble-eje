@@ -21,6 +21,12 @@ function handleError(res: Response, error: unknown, context: string) {
 	if (error instanceof Error && error.message === "INQUIRY-ATTACHMENT-TOO-LARGE") {
 		return res.status(413).json({ message: "El archivo adjunto supera el tamaño permitido" });
 	}
+	if (error instanceof Error && error.message === "INQUIRY-ATTACHMENT-STORAGE-NOT-CONFIGURED") {
+		return res.status(503).json({ message: "Los adjuntos no están disponibles en este momento. Enviá la consulta sin archivos." });
+	}
+	if (error instanceof Error && error.message === "INQUIRY-ATTACHMENT-STORAGE-UNAVAILABLE") {
+		return res.status(502).json({ message: "No pudimos subir el adjunto. Probá de nuevo más tarde." });
+	}
 	if (error instanceof Error && ATTACHMENT_VALIDATION_ERRORS.has(error.message)) {
 		return res.status(400).json({ message: "Archivo adjunto inválido" });
 	}

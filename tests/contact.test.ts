@@ -231,7 +231,7 @@ describe("POST /api/contact", () => {
 		expect(res.status).toBe(400);
 	});
 
-	it("returns 500 when attachment storage fails", async () => {
+	it("returns 502 when attachment storage fails", async () => {
 		attachmentStorage.upload.mockRejectedValue(new Error("INQUIRY-ATTACHMENT-STORAGE-UNAVAILABLE"));
 		const res = await request(app)
 			.post("/api/contact")
@@ -242,8 +242,22 @@ describe("POST /api/contact", () => {
 				contentType: "application/pdf",
 			});
 
-		expect(res.status).toBe(500);
-		expect(res.body.message).toBe("Error interno del servidor");
+		expect(res.status).toBe(502);
+		expect(res.body.message).toBe("No pudimos subir el adjunto. Probá de nuevo más tarde.");
+	});
+
+	it("returns 503 when attachments are not configured", async () => {
+		attachmentStorage.upload.mockRejectedValue(new Error("INQUIRY-ATTACHMENT-STORAGE-NOT-CONFIGURED"));
+		const res = await request(app)
+			.post("/api/contact")
+			.set("Cookie", sessionFor(USER_ROLE.CLIENT))
+			.field(validInquiry)
+			.attach("attachments", Buffer.from("%PDF-test"), {
+				filename: "document.pdf",
+				contentType: "application/pdf",
+			});
+
+		expect(res.status).toBe(503);
 	});
 
 	it("lets only the inquiry owner and admins retrieve an attachment", async () => {

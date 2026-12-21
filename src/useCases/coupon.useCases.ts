@@ -1,5 +1,6 @@
 import { isValidObjectId } from "mongoose";
 import { Cupon } from "../models/coupon.model.js";
+import { ORDER_STATUS } from "../models/order.model.js";
 import { ProductModel } from "../models/product.model.js";
 import { couponServices } from "../services/coupon.service.js";
 import { CartLine, discountFor, KitLine, priceCart } from "../utils/couponPricing.js";
@@ -39,6 +40,14 @@ export interface ValidateInput {
 	items: RequestedLine[];
 	kits?: { quantity: number; components: RequestedLine[] }[];
 }
+
+const PAID_STATUSES: string[] = [
+	ORDER_STATUS.PAID,
+	ORDER_STATUS.PREPARING,
+	ORDER_STATUS.SCHEDULED,
+	ORDER_STATUS.IN_DISTRIBUTION,
+	ORDER_STATUS.DELIVERED,
+];
 
 export const couponUseCases = {
 	list: async (page: number, limit: number) => {
@@ -168,6 +177,8 @@ export const couponUseCases = {
 
 	// Impacto del cupón en los pedidos, separado por efectivo y transferencia.
 	// Los pedidos cancelados cuentan como pedidos pero no suman ingresos.
+	// "Pagados" son todos los pedidos con el pago confirmado, también los que
+	// ya están en preparación, programados, en reparto o entregados.
 	impact: async (id: string) => {
 		const coupon = await couponUseCases.getById(id);
 		const rows = await couponServices.ordersByPayment(coupon.name);
@@ -176,7 +187,7 @@ export const couponUseCases = {
 		for (const row of rows) {
 			const bucket = byMethod[row._id.method];
 			bucket.orders += row.orders;
-			if (row._id.status === "PAID") bucket.paidOrders += row.orders;
+			if (PAID_STATUSES.includes(row._id.status)) bucket.paidOrders += row.orders;
 			if (row._id.status === "CANCELLED") bucket.cancelledOrders += row.orders;
 			else bucket.revenue = round2(bucket.revenue + row.revenue);
 		}

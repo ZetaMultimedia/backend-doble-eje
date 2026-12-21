@@ -76,6 +76,19 @@ describe("upload", () => {
 		expect(stored.url).toMatch(/^https:\/\//);
 	});
 
+	it("fails with NOT-CONFIGURED (503) when Cloudinary has no credentials", async () => {
+		const upload = vi.spyOn(cloudinary.uploader, "upload_stream");
+		const saved = cloudinary.config();
+		const keys = { cloud_name: saved.cloud_name, api_key: saved.api_key, api_secret: saved.api_secret };
+		cloudinary.config({ api_secret: "" });
+		try {
+			await expect(receiptStorage.upload(Buffer.from("x"), "image")).rejects.toThrow("RECEIPT-STORAGE-NOT-CONFIGURED");
+			expect(upload).not.toHaveBeenCalled();
+		} finally {
+			cloudinary.config(keys);
+		}
+	});
+
 	it("sends PDFs as raw files that keep their extension", async () => {
 		const calls = captureUpload();
 		await receiptStorage.upload(Buffer.from("x"), "raw");

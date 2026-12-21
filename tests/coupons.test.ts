@@ -217,6 +217,21 @@ describe("kits, sub-categorías e impacto", () => {
 		expect(res.body.DIRECT_WIRE).toMatchObject({ orders: 2, paidOrders: 1, cancelledOrders: 1, revenue: 500 });
 		expect((await request(app).get(`${BASE}/${coupon._id}/impact`).set("Cookie", sessions.client)).status).toBe(403);
 	});
+
+	it("cuenta como pagados los pedidos que ya avanzaron en la entrega", async () => {
+		const { OrderModel } = await import("../src/models/order.model");
+		const coupon = (await create(validBody({ name: "ENTREGA" }))).body;
+		const base = { user_id: new mongoose.Types.ObjectId(), items: [], currency: "ARS", coupon: "ENTREGA", payment_method: "CASH" };
+		await OrderModel.create(
+			["PAID", "PREPARING", "SCHEDULED", "IN_DISTRIBUTION", "DELIVERED", "PENDING"].map((status) => ({
+				...base,
+				total: 100,
+				status,
+			})),
+		);
+		const res = await request(app).get(`${BASE}/${coupon._id}/impact`).set("Cookie", sessions.admin);
+		expect(res.body.CASH).toMatchObject({ orders: 6, paidOrders: 5, cancelledOrders: 0 });
+	});
 });
 
 describe("canje de usos", () => {

@@ -7,6 +7,10 @@ import {
 } from "../src/utils/inquiryAttachmentFile.js";
 import { inquiryAttachmentStorage } from "../src/services/inquiryAttachmentStorage.service.js";
 
+// Fake credentials: uploads are intercepted and never reach Cloudinary, but
+// the storage refuses to upload when the credentials are missing.
+cloudinary.config({ cloud_name: "demo-cloud", api_key: "123456789", api_secret: "fake-secret" });
+
 const uploadStream = vi.spyOn(cloudinary.uploader, "upload_stream");
 const destroy = vi.spyOn(cloudinary.uploader, "destroy");
 

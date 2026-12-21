@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { UploadApiResponse } from "cloudinary";
-import { cloudinary, getReceiptFolder } from "../config/cloudinary.js";
+import { cloudinary, getReceiptFolder, isCloudinaryConfigured } from "../config/cloudinary.js";
 import type { ReceiptResourceType } from "../utils/receiptFile.js";
 import { logReceiptError } from "../utils/receiptLogger.js";
 
@@ -25,9 +25,12 @@ function uploadReceipt(
 	// Nombre aleatorio: el nombre original del archivo nunca se envía ni se guarda.
 	// Los archivos raw conservan la extensión dentro del public_id; las imágenes no.
 	const publicId = resourceType === "raw" ? `${randomUUID()}.pdf` : randomUUID();
+	if (!isCloudinaryConfigured()) return Promise.reject(new Error("RECEIPT-STORAGE-NOT-CONFIGURED"));
 
 	return new Promise((resolve, reject) => {
-		const stream = cloudinary.uploader.upload_stream(
+		let stream;
+		try {
+			stream = cloudinary.uploader.upload_stream(
 			{
 				folder: getReceiptFolder(),
 				public_id: publicId,
@@ -48,7 +51,12 @@ function uploadReceipt(
 					format: result.format,
 				});
 			},
-		);
+			);
+		} catch (error) {
+			// The SDK can throw before calling back (bad configuration).
+			logReceiptError("storage-upload-failed", error);
+			return reject(new Error("RECEIPT-STORAGE-UNAVAILABLE"));
+		}
 		stream.end(buffer);
 	});
 }

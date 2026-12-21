@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { UploadApiResponse } from "cloudinary";
-import { cloudinary, inquiryAttachmentUploadConfig } from "../config/cloudinary.js";
+import { cloudinary, inquiryAttachmentUploadConfig, isCloudinaryConfigured } from "../config/cloudinary.js";
 import type {
   InquiryAttachmentResourceType,
   ValidatedInquiryAttachmentFile,
@@ -25,6 +25,9 @@ function uploadInquiryAttachment(
   file: ValidatedInquiryAttachmentFile,
 ): Promise<StoredInquiryAttachment> {
   const publicId = randomUUID();
+  if (!isCloudinaryConfigured()) {
+    return Promise.reject(new Error("INQUIRY-ATTACHMENT-STORAGE-NOT-CONFIGURED"));
+  }
 
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
