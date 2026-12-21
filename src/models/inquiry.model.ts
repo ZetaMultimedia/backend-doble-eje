@@ -23,6 +23,7 @@ interface Inquiry {
 	type: INQUIRY_TYPE;
 	preferredDate?: Date;
 	preferredTime?: string;
+	availabilityWindows: AvailabilityWindow[];
 	scheduledVisitAt?: Date;
 	message: string;
 	userId?: Types.ObjectId;
@@ -42,6 +43,12 @@ interface InquiryAttachment {
 	format?: string;
 }
 
+interface AvailabilityWindow {
+	date: Date;
+	timeFrom: string;
+	timeTo: string;
+}
+
 const inquirySchema = new Schema<Inquiry>(
 	{
 		name: { type: String, required: true, trim: true, maxlength: 80 },
@@ -55,6 +62,20 @@ const inquirySchema = new Schema<Inquiry>(
 		},
 		preferredDate: { type: Date },
 		preferredTime: { type: String, trim: true, maxlength: 50 },
+		availabilityWindows: {
+			type: [
+				{
+					date: { type: Date, required: true },
+					timeFrom: { type: String, required: true, match: /^([01]\d|2[0-3]):[0-5]\d$/ },
+					timeTo: { type: String, required: true, match: /^([01]\d|2[0-3]):[0-5]\d$/ },
+				},
+			],
+			default: [],
+			validate: {
+				validator: (windows: AvailabilityWindow[]) => windows.length <= 5,
+				message: "Una consulta puede tener hasta 5 opciones de disponibilidad",
+			},
+		},
 		// Confirmed visit date/time set by an admin (preferredDate/Time are the customer's original preference).
 		scheduledVisitAt: { type: Date },
 		message: { type: String, required: true, trim: true, maxlength: 1000 },
@@ -94,5 +115,5 @@ inquirySchema.index({ type: 1, createdAt: -1 });
 
 const InquiryModel = model<Inquiry>("Inquiry", inquirySchema, "Inquiries");
 
-export type { Inquiry };
+export type { AvailabilityWindow, Inquiry };
 export { INQUIRY_STATUS, INQUIRY_TYPE, InquiryModel };

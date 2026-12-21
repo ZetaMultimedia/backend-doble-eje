@@ -40,6 +40,7 @@ export const inquiryControllers = {
 				type: data.type,
 				preferredDate: data.preferredDate,
 				preferredTime: data.preferredTime,
+				availabilityWindows: data.availabilityWindows,
 				message: data.message,
 				userId: req.user?.id,
 				attachments: Array.isArray(req.files)

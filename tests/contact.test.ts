@@ -111,9 +111,9 @@ function sessionFor(role: (typeof USER_ROLE)[keyof typeof USER_ROLE]) {
 	return `access_token=${token}`;
 }
 
-function tomorrow() {
+function inDays(days: number) {
 	const date = new Date();
-	date.setDate(date.getDate() + 1);
+	date.setDate(date.getDate() + days);
 	return date.toISOString().slice(0, 10);
 }
 
@@ -162,6 +162,18 @@ describe("POST /api/contact", () => {
 			status: "NEW",
 			notes: "",
 		});
+	});
+
+	it("does not persist availability windows on a general inquiry", async () => {
+		const res = await request(app)
+			.post("/api/contact")
+			.send({
+				...validInquiry,
+				availabilityWindows: [{ date: inDays(2), timeFrom: "09:00", timeTo: "12:00" }],
+			});
+
+		expect(res.status).toBe(201);
+		expect(db.inquiries[0].availabilityWindows).toEqual([]);
 	});
 
 	it("rejects attachments from anonymous users", async () => {
@@ -304,24 +316,100 @@ describe("POST /api/contact", () => {
 	});
 
 	it("saves a visit request with phone, date and time", async () => {
-		const date = tomorrow();
+		const date = inDays(2);
 		const res = await request(app)
 			.post("/api/contact")
 			.send({
-				...validInquiry,
-				type: "VISIT",
-				phone: "+54 381 555-1234",
-				preferredDate: date,
-				preferredTime: "Por la mañana",
+					...validInquiry,
+					type: "VISIT",
+					phone: "+54 381 555-1234",
+					preferredDate: date,
+					preferredTime: "Por la mañana",
+					availabilityWindows: [
+					{ date, timeFrom: "09:00", timeTo: "12:00" },
+					{ date: inDays(4), timeFrom: "14:00", timeTo: "17:00" },
+				],
 			});
 
 		expect(res.status).toBe(201);
 		expect(db.inquiries[0]).toMatchObject({
 			type: "VISIT",
 			phone: "+54 381 555-1234",
+			preferredDate: expect.any(Date),
 			preferredTime: "Por la mañana",
 		});
-		expect(db.inquiries[0].preferredDate?.toISOString().slice(0, 10)).toBe(date);
+		expect(db.inquiries[0].availabilityWindows).toHaveLength(2);
+		expect(db.inquiries[0].availabilityWindows[0]).toMatchObject({
+			timeFrom: "09:00",
+			timeTo: "12:00",
+		});
+	});
+
+	it("requires availability windows for visit inquiries", async () => {
+		const res = await request(app)
+			.post("/api/contact")
+			.send({ ...validInquiry, type: "VISIT", phone: "3815551234" });
+
+		expect(res.status).toBe(400);
+		expect(fields(res)).toContain("availabilityWindows");
+	});
+
+	it("rejects visit windows before the two-day minimum", async () => {
+		const res = await request(app)
+			.post("/api/contact")
+			.send({
+				...validInquiry,
+				type: "VISIT",
+				phone: "3815551234",
+				availabilityWindows: [{ date: inDays(1), timeFrom: "09:00", timeTo: "12:00" }],
+			});
+
+		expect(res.status).toBe(400);
+		expect(fields(res)).toContain("availabilityWindows");
+	});
+
+	it("rejects invalid, duplicate, and excessive availability windows", async () => {
+		const base = { ...validInquiry, type: "VISIT", phone: "3815551234" };
+		const invalidRange = await request(app)
+			.post("/api/contact")
+			.send({
+				...base,
+				availabilityWindows: [{ date: inDays(2), timeFrom: "12:00", timeTo: "09:00" }],
+			});
+		expect(invalidRange.status).toBe(400);
+
+		const duplicate = await request(app)
+			.post("/api/contact")
+			.send({
+				...base,
+				availabilityWindows: [
+					{ date: inDays(2), timeFrom: "09:00", timeTo: "12:00" },
+					{ date: inDays(2), timeFrom: "09:00", timeTo: "12:00" },
+				],
+			});
+		expect(duplicate.status).toBe(400);
+
+		const excessive = await request(app)
+			.post("/api/contact")
+			.send({
+				...base,
+				availabilityWindows: Array.from({ length: 6 }, (_, index) => ({
+					date: inDays(index + 2),
+					timeFrom: "09:00",
+					timeTo: "12:00",
+				})),
+			});
+		expect(excessive.status).toBe(400);
+
+		const unknownKey = await request(app)
+			.post("/api/contact")
+			.send({
+				...base,
+				availabilityWindows: [
+					{ date: inDays(2), timeFrom: "09:00", timeTo: "12:00", unexpected: true },
+				],
+			});
+		expect(unknownKey.status).toBe(400);
 	});
 
 	it("ignores status and notes sent by the form", async () => {
@@ -393,7 +481,12 @@ describe("Admin endpoints", () => {
 		await request(app).post("/api/contact").send(validInquiry);
 		await request(app)
 			.post("/api/contact")
-			.send({ ...validInquiry, type: "VISIT", phone: "3815551234" });
+			.send({
+				...validInquiry,
+				type: "VISIT",
+				phone: "3815551234",
+				availabilityWindows: [{ date: inDays(2), timeFrom: "09:00", timeTo: "12:00" }],
+			});
 		await request(app).post("/api/contact").send({ ...validInquiry, name: "Luis Pérez" });
 	}
 

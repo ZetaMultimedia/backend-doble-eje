@@ -1,5 +1,5 @@
 import { isValidObjectId, Types } from "mongoose";
-import { INQUIRY_STATUS, INQUIRY_TYPE } from "../models/inquiry.model.js";
+import { INQUIRY_STATUS, INQUIRY_TYPE, type AvailabilityWindow } from "../models/inquiry.model.js";
 import { inquiryAttachmentStorage } from "../services/inquiryAttachmentStorage.service.js";
 import { inquiryServices } from "../services/inquiry.service.js";
 import {
@@ -14,6 +14,7 @@ interface CreateInput {
 	type?: INQUIRY_TYPE;
 	preferredDate?: Date;
 	preferredTime?: string;
+	availabilityWindows?: AvailabilityWindow[];
 	message: string;
 	userId?: string;
 	attachments?: UploadedInquiryAttachmentFile[];
@@ -54,6 +55,8 @@ export const inquiryUseCases = {
 				type: input.type ?? INQUIRY_TYPE.GENERAL,
 				preferredDate: input.preferredDate,
 				preferredTime: input.preferredTime || undefined,
+				availabilityWindows:
+					input.type === INQUIRY_TYPE.VISIT ? input.availabilityWindows ?? [] : [],
 				message: input.message,
 				userId: input.userId ? new Types.ObjectId(input.userId) : undefined,
 				attachments: storedAttachments,
