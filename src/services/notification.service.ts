@@ -1,6 +1,9 @@
-import { NotificationModel } from "../models/notification.model.js";
+import { NotificationModel, type Notification } from "../models/notification.model.js";
 
 const notificationServices = {
+	create: async (data: Omit<Notification, "createdAt" | "updatedAt" | "state">) =>
+		NotificationModel.create(data),
+
 	listMine: async (userId: string, page: number, limit: number) => {
 		const skip = (page - 1) * limit;
 		const filter = { userId };
