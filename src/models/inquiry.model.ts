@@ -1,4 +1,4 @@
-import { model, Schema } from "mongoose";
+import { model, Schema, Types } from "mongoose";
 
 // GENERAL: a question about products or orders.
 // VISIT: a request to schedule a visit of the integral service.
@@ -25,10 +25,21 @@ interface Inquiry {
 	preferredTime?: string;
 	scheduledVisitAt?: Date;
 	message: string;
+	userId?: Types.ObjectId;
+	attachments: InquiryAttachment[];
 	status: INQUIRY_STATUS;
 	notes: string;
 	createdAt: Date;
 	updatedAt: Date;
+}
+
+interface InquiryAttachment {
+	displayName: string;
+	bytes: number;
+	mimeType: string;
+	publicId: string;
+	resourceType: "image" | "raw";
+	format?: string;
 }
 
 const inquirySchema = new Schema<Inquiry>(
@@ -47,6 +58,24 @@ const inquirySchema = new Schema<Inquiry>(
 		// Confirmed visit date/time set by an admin (preferredDate/Time are the customer's original preference).
 		scheduledVisitAt: { type: Date },
 		message: { type: String, required: true, trim: true, maxlength: 1000 },
+		userId: { type: Schema.Types.ObjectId, ref: "User" },
+		attachments: {
+			type: [
+				{
+					displayName: { type: String, required: true, trim: true, maxlength: 120 },
+					bytes: { type: Number, required: true, min: 1 },
+					mimeType: { type: String, required: true, trim: true },
+					publicId: { type: String, required: true, trim: true },
+					resourceType: { type: String, enum: ["image", "raw"], required: true },
+					format: { type: String, trim: true },
+				},
+			],
+			default: [],
+			validate: {
+				validator: (attachments: InquiryAttachment[]) => attachments.length <= 2,
+				message: "Una consulta puede tener hasta 2 archivos adjuntos",
+			},
+		},
 		status: {
 			type: String,
 			enum: Object.values(INQUIRY_STATUS),

@@ -1,6 +1,11 @@
-import { isValidObjectId } from "mongoose";
+import { isValidObjectId, Types } from "mongoose";
 import { INQUIRY_STATUS, INQUIRY_TYPE } from "../models/inquiry.model.js";
+import { inquiryAttachmentStorage } from "../services/inquiryAttachmentStorage.service.js";
 import { inquiryServices } from "../services/inquiry.service.js";
+import {
+	type UploadedInquiryAttachmentFile,
+	validateInquiryAttachmentFiles,
+} from "../utils/inquiryAttachmentFile.js";
 
 interface CreateInput {
 	name: string;
@@ -10,6 +15,8 @@ interface CreateInput {
 	preferredDate?: Date;
 	preferredTime?: string;
 	message: string;
+	userId?: string;
+	attachments?: UploadedInquiryAttachmentFile[];
 }
 
 interface ListQuery {
@@ -28,15 +35,35 @@ interface UpdateInput {
 export const inquiryUseCases = {
 	// Public: status and notes are always set by the backend, never by the form.
 	create: async (input: CreateInput) => {
-		return await inquiryServices.create({
-			name: input.name,
-			email: input.email,
-			phone: input.phone || undefined,
-			type: input.type ?? INQUIRY_TYPE.GENERAL,
-			preferredDate: input.preferredDate,
-			preferredTime: input.preferredTime || undefined,
-			message: input.message,
-		});
+		const files = input.attachments ?? [];
+		if (files.length > 0 && !input.userId) {
+			throw new Error("INQUIRY-ATTACHMENTS-AUTH-REQUIRED");
+		}
+
+		const validatedFiles = validateInquiryAttachmentFiles(files);
+		const storedAttachments = [];
+		try {
+			for (const file of validatedFiles) {
+				storedAttachments.push(await inquiryAttachmentStorage.upload(file));
+			}
+
+			return await inquiryServices.create({
+				name: input.name,
+				email: input.email,
+				phone: input.phone || undefined,
+				type: input.type ?? INQUIRY_TYPE.GENERAL,
+				preferredDate: input.preferredDate,
+				preferredTime: input.preferredTime || undefined,
+				message: input.message,
+				userId: input.userId ? new Types.ObjectId(input.userId) : undefined,
+				attachments: storedAttachments,
+			});
+		} catch (error) {
+			await Promise.allSettled(
+				storedAttachments.map((attachment) => inquiryAttachmentStorage.remove(attachment)),
+			);
+			throw error;
+		}
 	},
 
 	list: async ({ page, limit, status, type }: ListQuery) => {
