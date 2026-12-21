@@ -9,6 +9,11 @@ interface StoredUser {
 	email: string;
 	role: string;
 	isActive: boolean;
+	notificationPreferences: {
+		channels: { inApp: boolean; email: boolean; push: boolean; whatsapp: boolean };
+		events: Record<string, boolean>;
+		timezone: string;
+	};
 }
 
 const store = vi.hoisted(() => ({ users: [] as StoredUser[], nextId: 1 }));
@@ -23,6 +28,12 @@ vi.mock("../src/services/user.service.js", () => ({
 		findByEmail: async () => null,
 		create: async () => null,
 		list: async () => ({ users: [], total: 0 }),
+		updateById: async (id: string, data: { notificationPreferences: StoredUser["notificationPreferences"] }) => {
+			const user = store.users.find((entry) => entry._id === id);
+			if (!user) return null;
+			user.notificationPreferences = data.notificationPreferences;
+			return user;
+		},
 	},
 }));
 
@@ -49,7 +60,17 @@ const { signAccessToken } = await import("../src/utils/token.js");
 
 function cookieFor(role: (typeof USER_ROLE)[keyof typeof USER_ROLE]) {
 	const id = String(store.nextId++).padStart(24, "a");
-	store.users.push({ _id: id, email: `${role}@test.com`, role, isActive: true });
+	store.users.push({
+		_id: id,
+		email: `${role}@test.com`,
+		role,
+		isActive: true,
+		notificationPreferences: {
+			channels: { inApp: true, email: true, push: false, whatsapp: false },
+			events: { VISIT_CONFIRMED: true },
+			timezone: "UTC",
+		},
+	});
 	return `access_token=${signAccessToken({ id, role }).token}`;
 }
 
@@ -132,5 +153,76 @@ describe("/api/users with the cookie session", () => {
 		expect(
 			(await request(app).get("/api/users").set("Cookie", cookieFor(USER_ROLE.MASTER_ADMIN))).status,
 		).toBe(200);
+	});
+});
+
+describe("/api/auth/notification-preferences", () => {
+	it("requires authentication and returns the current user's preferences", async () => {
+		expect((await request(app).get("/api/auth/notification-preferences")).status).toBe(401);
+
+		const res = await request(app)
+			.get("/api/auth/notification-preferences")
+			.set("Cookie", cookieFor(USER_ROLE.CLIENT));
+
+		expect(res.status).toBe(200);
+		expect(res.body.preferences).toMatchObject({
+			channels: { inApp: true, email: true, push: false, whatsapp: false },
+			timezone: "UTC",
+		});
+	});
+
+	it("updates only allowed preference values", async () => {
+		const cookie = cookieFor(USER_ROLE.CLIENT);
+		const updated = await request(app)
+			.patch("/api/auth/notification-preferences")
+			.set("Cookie", cookie)
+			.send({
+				channels: { email: false },
+				events: { VISIT_CONFIRMED: false },
+				timezone: "America/Argentina/Tucuman",
+			});
+
+		expect(updated.status).toBe(200);
+		expect(updated.body.preferences).toMatchObject({
+			channels: { inApp: true, email: false },
+			events: { VISIT_CONFIRMED: false },
+			timezone: "America/Argentina/Tucuman",
+		});
+	});
+
+	it("rejects unknown keys and empty updates", async () => {
+		const cookie = cookieFor(USER_ROLE.CLIENT);
+		expect(
+			(
+				await request(app)
+					.patch("/api/auth/notification-preferences")
+					.set("Cookie", cookie)
+					.send({ channels: { sms: true } })
+			).status,
+		).toBe(400);
+		expect(
+			(
+				await request(app)
+					.patch("/api/auth/notification-preferences")
+					.set("Cookie", cookie)
+					.send({})
+			).status,
+		).toBe(400);
+		expect(
+			(
+				await request(app)
+					.patch("/api/auth/notification-preferences")
+					.set("Cookie", cookie)
+					.send({ timezone: "Mars/Colony" })
+			).status,
+		).toBe(400);
+		expect(
+			(
+				await request(app)
+					.patch("/api/auth/notification-preferences")
+					.set("Cookie", cookie)
+					.send({ timezone: "UTC", password: "should-not-pass" })
+			).status,
+		).toBe(400);
 	});
 });

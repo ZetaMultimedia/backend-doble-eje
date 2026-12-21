@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { USER_ROLE } from "../models/user.model.js";
+import { USER_ROLE, type NotificationPreferences } from "../models/user.model.js";
 import { userServices } from "../services/user.service.js";
 import { signAccessToken } from "../utils/token.js";
 
@@ -88,6 +88,28 @@ export const authUseCases = {
 		const user = await userServices.findById(id);
 		if (!user) throw new Error("USER-NOT-FOUND");
 		return toPublicUser(user);
+	},
+	notificationPreferences: async (id: string) => {
+		const user = await userServices.findById(id);
+		if (!user) throw new Error("USER-NOT-FOUND");
+		return user.notificationPreferences;
+	},
+	updateNotificationPreferences: async (
+		id: string,
+		changes: Partial<NotificationPreferences>,
+	) => {
+		const user = await userServices.findById(id);
+		if (!user) throw new Error("USER-NOT-FOUND");
+
+		const current = user.notificationPreferences;
+		const preferences: NotificationPreferences = {
+			channels: { ...current.channels, ...changes.channels },
+			events: { ...current.events, ...changes.events },
+			timezone: changes.timezone ?? current.timezone,
+		};
+		const updated = await userServices.updateById(id, { notificationPreferences: preferences });
+		if (!updated) throw new Error("USER-NOT-FOUND");
+		return updated.notificationPreferences;
 	},
 };
 

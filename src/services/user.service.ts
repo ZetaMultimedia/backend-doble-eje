@@ -1,5 +1,5 @@
 import { UserModel } from "../models/user.model.js";
-import { USER_ROLE } from "../models/user.model.js";
+import { USER_ROLE, type NotificationPreferences } from "../models/user.model.js";
 
 const SAFE_USER_SELECT = "-passwordHash";
 
@@ -19,6 +19,7 @@ export interface UpdateUserData {
 	passwordHash?: string;
 	role?: USER_ROLE;
 	isActive?: boolean;
+	notificationPreferences?: NotificationPreferences;
 }
 
 type LegacyCreateUserData = {
