@@ -6,12 +6,13 @@ import {
 import { USER_ROLE } from "../src/models/user.model.js";
 
 const findOne = vi.hoisted(() => vi.fn());
+const findOneAndUpdate = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/models/featureAccess.model.js", async () => {
 	const actual = await vi.importActual<typeof import("../src/models/featureAccess.model.js")>(
 		"../src/models/featureAccess.model.js",
 	);
-	return { ...actual, FeatureAccessModel: { findOne } };
+	return { ...actual, FeatureAccessModel: { findOne, findOneAndUpdate } };
 });
 
 const { featureAccessServices } = await import("../src/services/featureAccess.service.js");
@@ -19,6 +20,7 @@ const { featureAccessServices } = await import("../src/services/featureAccess.se
 beforeEach(() => {
 	findOne.mockReset();
 	findOne.mockResolvedValue(null);
+	findOneAndUpdate.mockReset();
 });
 
 describe("feature access service", () => {
@@ -85,5 +87,56 @@ describe("feature access service", () => {
 				"manage",
 			),
 		).rejects.toThrow("FEATURE-FORBIDDEN");
+	});
+
+	it("preserves Master Admin access to the pairing feature", async () => {
+		expect(
+			await featureAccessServices.canAccess(
+				USER_ROLE.MASTER_ADMIN,
+				FEATURE_KEY.FEATURE_ROLE_PERMISSIONS,
+				"manage",
+			),
+		).toBe(true);
+
+		await expect(
+			featureAccessServices.update(FEATURE_KEY.FEATURE_ROLE_PERMISSIONS, {
+				availability: FEATURE_AVAILABILITY.DISABLED,
+				permissions: { [USER_ROLE.MASTER_ADMIN]: ["manage"] },
+			}),
+		).rejects.toThrow("FEATURE-PERMISSION-LOCKOUT");
+		await expect(
+			featureAccessServices.update(FEATURE_KEY.FEATURE_ROLE_PERMISSIONS, {
+				availability: FEATURE_AVAILABILITY.ACTIVE,
+				permissions: {},
+			}),
+		).rejects.toThrow("FEATURE-PERMISSION-LOCKOUT");
+	});
+
+	it("rejects malformed runtime update payloads", async () => {
+		await expect(
+			featureAccessServices.update("UNKNOWN" as never, {} as never),
+		).rejects.toThrow("FEATURE-PERMISSION-INVALID");
+		await expect(
+			featureAccessServices.update(FEATURE_KEY.DELIVERY_PANEL, null as never),
+		).rejects.toThrow("FEATURE-PERMISSION-INVALID");
+		await expect(
+			featureAccessServices.update(FEATURE_KEY.DELIVERY_PANEL, {
+				availability: "ACTIVE",
+				permissions: { [USER_ROLE.DRIVER]: "read_assigned" },
+			} as never),
+		).rejects.toThrow("FEATURE-PERMISSION-INVALID");
+		await expect(
+			featureAccessServices.update(FEATURE_KEY.DELIVERY_PANEL, {
+				availability: "NOT_A_STATE",
+				permissions: {},
+			} as never),
+		).rejects.toThrow("FEATURE-PERMISSION-INVALID");
+		await expect(
+			featureAccessServices.update(FEATURE_KEY.DELIVERY_PANEL, {
+				availability: FEATURE_AVAILABILITY.ACTIVE,
+				permissions: {},
+				admin: true,
+			} as never),
+		).rejects.toThrow("FEATURE-PERMISSION-INVALID");
 	});
 });
