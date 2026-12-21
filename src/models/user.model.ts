@@ -1,4 +1,5 @@
 import { model, Schema } from "mongoose";
+import { NOTIFICATION_CHANNEL, NOTIFICATION_EVENT } from "./notification.model.js";
 
 enum USER_ROLE {
 	MASTER_ADMIN = "MASTER_ADMIN",
@@ -13,9 +14,22 @@ interface User {
 	passwordHash: string;
 	role: USER_ROLE;
 	isActive: boolean;
+	notificationPreferences: NotificationPreferences;
 	createdAt: Date;
 	updatedAt: Date;
 }
+
+interface NotificationPreferences {
+	channels: {
+		inApp: boolean;
+		email: boolean;
+		push: boolean;
+		whatsapp: boolean;
+	};
+	events: Record<NOTIFICATION_EVENT, boolean>;
+	timezone: string;
+}
+
 const userSchema = new Schema<User>(
 	{
 		firstName: {
@@ -50,10 +64,22 @@ const userSchema = new Schema<User>(
 			required: true,
 			default: true,
 		},
+		notificationPreferences: {
+			channels: {
+				inApp: { type: Boolean, default: true },
+				email: { type: Boolean, default: true },
+				push: { type: Boolean, default: false },
+				whatsapp: { type: Boolean, default: false },
+			},
+			events: Object.fromEntries(
+				Object.values(NOTIFICATION_EVENT).map((event) => [event, { type: Boolean, default: true }]),
+			),
+			timezone: { type: String, trim: true, default: "UTC" },
+		},
 	},
 	{ timestamps: true },
 );
 
 const UserModel = model<User>("User", userSchema, "Users");
-export type { User };
+export type { NotificationPreferences, User };
 export { USER_ROLE, UserModel };
