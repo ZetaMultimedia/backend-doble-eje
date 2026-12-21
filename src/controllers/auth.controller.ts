@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { AUTH_COOKIE_NAME, getAuthCookieOptions } from "../config/auth.config.js";
 import { authUseCases } from "../useCases/auth.useCases.js";
+import { matchedData } from "express-validator";
 
 function setSessionCookie(res: Response, token: string, expiresAt: Date) {
 	res.cookie(AUTH_COOKIE_NAME, token, {
@@ -62,6 +63,34 @@ export const authControllers = {
 				return res.status(404).json({ message: "Usuario no encontrado" });
 			}
 			console.error("Error en me", error);
+			return res.status(500).json({ message: "Error interno del servidor" });
+		}
+	},
+	notificationPreferences: async (req: Request, res: Response) => {
+		try {
+			const preferences = await authUseCases.notificationPreferences(req.user!.id);
+			return res.status(200).json({ preferences });
+		} catch (error) {
+			if (errorCode(error) === "USER-NOT-FOUND") {
+				return res.status(404).json({ message: "Usuario no encontrado" });
+			}
+			console.error("Error al obtener preferencias de notificación", error);
+			return res.status(500).json({ message: "Error interno del servidor" });
+		}
+	},
+	updateNotificationPreferences: async (req: Request, res: Response) => {
+		try {
+			const changes = matchedData(req, { locations: ["body"] });
+			const preferences = await authUseCases.updateNotificationPreferences(
+				req.user!.id,
+				changes,
+			);
+			return res.status(200).json({ preferences });
+		} catch (error) {
+			if (errorCode(error) === "USER-NOT-FOUND") {
+				return res.status(404).json({ message: "Usuario no encontrado" });
+			}
+			console.error("Error al actualizar preferencias de notificación", error);
 			return res.status(500).json({ message: "Error interno del servidor" });
 		}
 	},
