@@ -5,6 +5,7 @@ import { couponServices } from "../services/coupon.service.js";
 import { CartLine, discountFor, KitLine, priceCart } from "../utils/couponPricing.js";
 import { NOTIFICATION_EVENT } from "../models/notification.model.js";
 import { notificationEventService } from "../services/notificationEvent.service.js";
+import { authUseCases } from "./auth.useCases.js";
 
 type CouponInput = Partial<
 	Omit<Cupon, "usedCount" | "createdAt" | "updatedAt" | "productIds" | "categoryIds" | "subcategoryIds" | "userId"> & {
@@ -118,11 +119,18 @@ export const couponUseCases = {
 		}
 	},
 
-	delete: async (id: string) => {
+	delete: async (id: string, password: string, requesterId: string) => {
 		if (!isValidObjectId(id)) throw new Error("COUPON-NOT-FOUND");
-		const coupon = await couponServices.delete(id);
+		await authUseCases.verifyCurrentPassword(requesterId, password);
+		const coupon = await couponServices.findById(id);
 		if (!coupon) throw new Error("COUPON-NOT-FOUND");
-		return coupon;
+		const orderCount = await couponServices.countOrders(coupon.name);
+		if (orderCount > 0) {
+			await couponServices.markPendingDeletion(id, requesterId, `Tiene ${orderCount} pedido(s) asociado(s)`);
+			return { deferred: true };
+		}
+		await couponServices.delete(id);
+		return { deferred: false };
 	},
 
 	// Calcula el descuento con los precios actuales de la base: nunca confía

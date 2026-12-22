@@ -1,5 +1,7 @@
 import { CategoryModel } from "../models/category.model.js";
+import { CouponModel } from "../models/coupon.model.js";
 import { ProductModel } from "../models/product.model.js";
+import { OrderModel } from "../models/order.model.js";
 
 const DEFAULT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_BATCH_SIZE = 100;
@@ -38,5 +40,28 @@ export async function runPendingDeletionMaintenance(now = new Date()) {
 		deleted += result.deletedCount;
 	}
 
-	return { scanned: candidates.length, deleted, retained };
+	const couponCandidates = await CouponModel.find({
+		active: false,
+		pendingDeletion: true,
+		pendingDeletionRequestedAt: { $lte: cutoff },
+	})
+		.sort({ pendingDeletionRequestedAt: 1 })
+		.limit(batchSize)
+		.select("_id name");
+
+	for (const coupon of couponCandidates) {
+		const references = await OrderModel.countDocuments({ coupon: coupon.name });
+		if (references > 0) {
+			retained += 1;
+			continue;
+		}
+		const result = await CouponModel.deleteOne({
+			_id: coupon._id,
+			active: false,
+			pendingDeletion: true,
+		});
+		deleted += result.deletedCount;
+	}
+
+	return { scanned: candidates.length + couponCandidates.length, deleted, retained };
 }

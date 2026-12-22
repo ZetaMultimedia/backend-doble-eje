@@ -3,7 +3,16 @@ import { Cupon, CouponModel } from "../models/coupon.model.js";
 import { OrderModel } from "../models/order.model.js";
 import { paymentMethodExpression } from "../utils/payment.js";
 
-type NewCoupon = Omit<Cupon, "usedCount" | "createdAt" | "updatedAt">;
+type NewCoupon = Omit<
+	Cupon,
+	| "usedCount"
+	| "createdAt"
+	| "updatedAt"
+	| "pendingDeletion"
+	| "pendingDeletionRequestedAt"
+	| "pendingDeletionRequestedBy"
+	| "pendingDeletionReason"
+>;
 
 export const couponServices = {
 	list: async (page: number, limit: number) => {
@@ -19,6 +28,19 @@ export const couponServices = {
 	update: async (id: string, changes: Partial<NewCoupon>) =>
 		CouponModel.findByIdAndUpdate(id, changes, { new: true, runValidators: true }),
 	delete: async (id: string) => CouponModel.findByIdAndDelete(id),
+	countOrders: async (code: string) => OrderModel.countDocuments({ coupon: code }),
+	markPendingDeletion: async (id: string, requestedBy: string, reason: string) =>
+		CouponModel.findByIdAndUpdate(
+			id,
+			{
+				active: false,
+				pendingDeletion: true,
+				pendingDeletionRequestedAt: new Date(),
+				pendingDeletionRequestedBy: requestedBy,
+				pendingDeletionReason: reason,
+			},
+			{ new: true, runValidators: true },
+		),
 	// Suma un uso solo si todavía queda cupo: una única operación atómica,
 	// así dos compras simultáneas no superan el límite de usos.
 	redeem: async (code: string) => {
@@ -49,4 +71,4 @@ export const couponServices = {
 				},
 			},
 		]),
-};
+};

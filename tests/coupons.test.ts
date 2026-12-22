@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -17,6 +18,7 @@ let clientId: string;
 let productId: string;
 
 const BASE = "/api/coupons";
+const ADMIN_PASSWORD = "Admin123!";
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 const validBody = (over: object = {}) => ({
 	name: "verano10",
@@ -32,7 +34,7 @@ async function createUser(role: string, email: string) {
 		firstName: "Test",
 		lastName: "User",
 		email,
-		passwordHash: "hash",
+		passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 4),
 		role,
 		isActive: true,
 	});
@@ -138,7 +140,9 @@ describe("PATCH y DELETE", () => {
 		const patch = (changes: object) => request(app).patch(`${BASE}/${body._id}`).set("Cookie", sessions.admin).send(changes);
 		expect((await patch({ active: false })).body.active).toBe(false);
 		expect((await patch({ value: 200 })).status).toBe(400);
-		expect((await request(app).delete(`${BASE}/${body._id}`).set("Cookie", sessions.admin)).status).toBe(200);
+		expect(
+			(await request(app).delete(`${BASE}/${body._id}`).set("Cookie", sessions.admin).send({ password: ADMIN_PASSWORD })).status,
+		).toBe(200);
 		expect((await patch({ active: true })).status).toBe(404);
 	});
 });
@@ -227,4 +231,45 @@ describe("canje de usos", () => {
 		expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
 		expect((await CouponModel.findOne({ name: "UNICO" }))?.usedCount).toBe(1);
 	});
-});
+});
+
+describe("DELETE /api/coupons/:id", () => {
+	it("requires the admin password and deletes an unreferenced coupon", async () => {
+		const coupon = (await create(validBody({ name: "BORRAR" }))).body;
+		const wrong = await request(app)
+			.delete(`${BASE}/${coupon._id}`)
+			.set("Cookie", sessions.admin)
+			.send({ password: "Wrong123!" });
+		expect(wrong.status).toBe(403);
+
+		const deleted = await request(app)
+			.delete(`${BASE}/${coupon._id}`)
+			.set("Cookie", sessions.admin)
+			.send({ password: ADMIN_PASSWORD });
+		expect(deleted.status).toBe(200);
+		expect(await CouponModel.findById(coupon._id)).toBeNull();
+	});
+
+	it("hides a coupon with order references and leaves it for maintenance", async () => {
+		const { OrderModel } = await import("../src/models/order.model");
+		const coupon = (await create(validBody({ name: "REFERENCIADO" }))).body;
+		await OrderModel.create({
+			user_id: new mongoose.Types.ObjectId(),
+			items: [],
+			currency: "ARS",
+			coupon: "REFERENCIADO",
+			total: 1000,
+			payment_method: "CASH",
+			status: "PAID",
+		});
+
+		const response = await request(app)
+			.delete(`${BASE}/${coupon._id}`)
+			.set("Cookie", sessions.admin)
+			.send({ password: ADMIN_PASSWORD });
+		expect(response.status).toBe(202);
+		const pending = await CouponModel.findById(coupon._id);
+		expect(pending?.active).toBe(false);
+		expect(pending?.pendingDeletion).toBe(true);
+	});
+});
