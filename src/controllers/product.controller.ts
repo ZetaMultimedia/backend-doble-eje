@@ -110,6 +110,14 @@ export const productControllers = {
 			return handleError(res, error, "update product");
 		}
 	},
+	duplicate: async (req: Request, res: Response) => {
+		try {
+			const product = await productUseCases.duplicate(req.params.id as string, req.user!.id);
+			return res.status(201).json(product);
+		} catch (error) {
+			return handleError(res, error, "duplicate product");
+		}
+	},
 	remove: async (req: Request, res: Response) => {
 		try {
 			await productUseCases.remove(req.params.id as string);

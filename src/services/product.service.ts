@@ -14,7 +14,7 @@ interface ListOptions {
 
 export const productServices = {
 	list: async ({ filter, sort, skip, limit }: ListOptions) => {
-		const [items, total] = await Promise.all([
+		const [items, total, featuredTotal, hiddenTotal] = await Promise.all([
 			ProductModel.find(filter)
 				.populate("category_id", "name")
 				.populate("subcategory_id", "name")
@@ -22,8 +22,10 @@ export const productServices = {
 				.skip(skip)
 				.limit(limit),
 			ProductModel.countDocuments(filter),
+			ProductModel.countDocuments({ ...filter, featured: true }),
+			ProductModel.countDocuments({ ...filter, hidden: true }),
 		]);
-		return { items, total };
+		return { items, total, featuredTotal, hiddenTotal };
 	},
 	findById: async (id: string) => {
 		return await ProductModel.findById(id)

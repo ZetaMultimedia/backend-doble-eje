@@ -88,6 +88,16 @@ function productFields(optional: boolean) {
 			.isBoolean()
 			.withMessage("active debe ser true o false")
 			.toBoolean(),
+		body("featured")
+			.optional()
+			.isBoolean()
+			.withMessage("featured debe ser true o false")
+			.toBoolean(),
+		body("hidden")
+			.optional()
+			.isBoolean()
+			.withMessage("hidden debe ser true o false")
+			.toBoolean(),
 		body("images")
 			.optional()
 			.isArray({ max: 10 })

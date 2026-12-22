@@ -64,6 +64,13 @@ productRouter.patch(
 	keepValidatedBody,
 	productControllers.update,
 );
+productRouter.post(
+	"/:id/duplicate",
+	adminOnly,
+	productIdParam,
+	handleValidation,
+	productControllers.duplicate,
+);
 productRouter.delete(
 	"/:id",
 	adminOnly,
