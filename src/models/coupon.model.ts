@@ -26,6 +26,10 @@ interface Cupon {
 	appliesTo: AppliesTo;
 	// Si está definido, solo ese cliente puede usarlo.
 	userId?: Types.ObjectId | null;
+	pendingDeletion: boolean;
+	pendingDeletionRequestedAt?: Date | null;
+	pendingDeletionRequestedBy?: Types.ObjectId | null;
+	pendingDeletionReason?: string;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -56,6 +60,10 @@ const cuponSchema = new Schema<Cupon>(
 		subcategoryIds: { type: [{ type: Schema.Types.ObjectId, ref: "Category" }], default: [] },
 		appliesTo: { type: String, enum: ["components", "kit"], default: "components" },
 		userId: { type: Schema.Types.ObjectId, ref: "User", default: null },
+		pendingDeletion: { type: Boolean, default: false },
+		pendingDeletionRequestedAt: { type: Date, default: null },
+		pendingDeletionRequestedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+		pendingDeletionReason: { type: String, default: "" },
 	},
 	{ timestamps: true },
 );

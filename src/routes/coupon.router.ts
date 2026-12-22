@@ -5,6 +5,7 @@ import { handleValidation } from "../validators/auth.validator.js";
 import {
 	couponIdParam,
 	createCouponBody,
+	hardDeletePasswordBody,
 	listCouponsQuery,
 	updateCouponBody,
 	validateCouponBody,
@@ -23,6 +24,13 @@ couponRouter.get("/:id", adminOnly, couponIdParam, handleValidation, couponContr
 couponRouter.get("/:id/impact", adminOnly, couponIdParam, handleValidation, couponControllers.impact);
 couponRouter.post("/", adminOnly, createCouponBody, handleValidation, couponControllers.create);
 couponRouter.patch("/:id", adminOnly, couponIdParam, updateCouponBody, handleValidation, couponControllers.update);
-couponRouter.delete("/:id", adminOnly, couponIdParam, handleValidation, couponControllers.delete);
+couponRouter.delete(
+	"/:id",
+	...adminOnly,
+	couponIdParam,
+	hardDeletePasswordBody,
+	handleValidation,
+	couponControllers.delete,
+);
 
 export { couponRouter };

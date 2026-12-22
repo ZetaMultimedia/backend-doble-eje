@@ -53,6 +53,12 @@ const updateCouponBody = [
 ];
 
 const couponIdParam = [param("id").isMongoId().withMessage("Id de cupón inválido")];
+const hardDeletePasswordBody = [
+	body("password")
+		.isString()
+		.isLength({ min: 8, max: 72 })
+		.withMessage("La contraseña debe tener entre 8 y 72 caracteres"),
+];
 
 const listCouponsQuery = [
 	query("page").optional().isInt({ min: 1 }).withMessage("page debe ser mayor o igual a 1").toInt(),
@@ -77,4 +83,11 @@ const validateCouponBody = [
 	}),
 ];
 
-export { couponIdParam, createCouponBody, listCouponsQuery, updateCouponBody, validateCouponBody };
+export {
+	couponIdParam,
+	createCouponBody,
+	hardDeletePasswordBody,
+	listCouponsQuery,
+	updateCouponBody,
+	validateCouponBody,
+};

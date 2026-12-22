@@ -14,6 +14,7 @@ const ERRORS: Record<string, { status: number; message: string; field?: string }
 	"COUPON-EXHAUSTED": { status: 400, message: "El cupón alcanzó su límite de usos" },
 	"COUPON-MIN-AMOUNT": { status: 400, message: "La compra no alcanza el monto mínimo del cupón" },
 	"COUPON-NOT-APPLICABLE": { status: 400, message: "El cupón no aplica a los productos del carrito" },
+	"INVALID-PASSWORD": { status: 403, message: "Contraseña incorrecta" },
 };
 
 function handleError(res: Response, error: unknown, context: string) {
@@ -71,8 +72,12 @@ export const couponControllers = {
 	},
 	delete: async (req: Request, res: Response) => {
 		try {
-			await couponUseCases.delete(req.params.id as string);
-			return res.status(200).json({ message: "Cupón eliminado" });
+			const result = await couponUseCases.delete(req.params.id as string, req.body.password, req.user!.id);
+			return res.status(result.deferred ? 202 : 200).json({
+				message: result.deferred
+					? "Cupón oculto y pendiente de eliminación por mantenimiento"
+					: "Cupón eliminado",
+			});
 		} catch (error) {
 			return handleError(res, error, "delete coupon");
 		}
