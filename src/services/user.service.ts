@@ -70,6 +70,10 @@ export const userServices = {
 		return await UserModel.findById(id).select(SAFE_USER_SELECT);
 	},
 
+	findByIdWithPasswordHash: async (id: string) => {
+		return await UserModel.findById(id).select("+passwordHash");
+	},
+
 	findByEmail: async (email: string) => {
 		return await UserModel.findOne({ email });
 	},

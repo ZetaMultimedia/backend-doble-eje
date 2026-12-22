@@ -11,6 +11,7 @@ import {
 	compatibleQuery,
 	createProductBody,
 	includeInactiveQuery,
+	hardDeleteBody,
 	keepValidatedBody,
 	listProductsQuery,
 	productIdParam,
@@ -70,6 +71,14 @@ productRouter.post(
 	productIdParam,
 	handleValidation,
 	productControllers.duplicate,
+);
+productRouter.delete(
+	"/:id/permanent",
+	adminOnly,
+	productIdParam,
+	hardDeleteBody,
+	handleValidation,
+	productControllers.permanentDelete,
 );
 productRouter.delete(
 	"/:id",

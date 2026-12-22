@@ -47,6 +47,14 @@ function hashPassword(password: string) {
 }
 
 export const authUseCases = {
+	verifyCurrentPassword: async (userId: string, password: string) => {
+		const user = await userServices.findByIdWithPasswordHash(userId);
+		if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+			throw new Error("INVALID-PASSWORD");
+		}
+		return true;
+	},
+
 	register: async (input: RegisterInput) => {
 		const email = normalizeEmail(input.email);
 		const existing = await userServices.findByEmail(email);

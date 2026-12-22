@@ -1,4 +1,5 @@
 import { KitModel } from "../models/kit.model.js";
+import { authUseCases } from "./auth.useCases.js";
 import { productSubcategoryId, ruleSubcategoryIds, toId } from "../utils/compatibility.js";
 import { isValidObjectId, SortOrder, Types } from "mongoose";
 import { CURRENCY, ProductImage } from "../models/product.model.js";
@@ -217,5 +218,12 @@ export const productUseCases = {
 		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
 		const product = await productServices.deactivate(id);
 		if (!product) throw new Error("PRODUCT-NOT-FOUND");
+	},
+	permanentDelete: async (id: string, password: string, userId: string) => {
+		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
+		await authUseCases.verifyCurrentPassword(userId, password);
+		const product = await productServices.permanentDelete(id);
+		if (!product) throw new Error("PRODUCT-MUST-BE-INACTIVE");
+		return product;
 	},
 };

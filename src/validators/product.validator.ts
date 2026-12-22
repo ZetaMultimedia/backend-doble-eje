@@ -6,6 +6,13 @@ const productIdParam = [
 	param("id").isMongoId().withMessage("Id de producto inválido"),
 ];
 
+const hardDeleteBody = [
+	body("password")
+		.isString()
+		.isLength({ min: 8, max: 72 })
+		.withMessage("La contraseña debe tener entre 8 y 72 caracteres"),
+];
+
 // Only honored for Admin and Master Admin (see the controller); for anyone
 // else the catalog keeps showing active products only.
 const includeInactiveQuery = query("includeInactive")
@@ -139,6 +146,7 @@ function keepValidatedBody(req: Request, res: Response, next: NextFunction) {
 export {
 	compatibleQuery,
 	createProductBody,
+	hardDeleteBody,
 	includeInactiveQuery,
 	keepValidatedBody,
 	listProductsQuery,
