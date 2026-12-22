@@ -76,6 +76,12 @@ const updateZoneBody = [
 ];
 
 const zoneIdParam = [param("id").isMongoId().withMessage("Id de zona inválido")];
+const hardDeletePasswordBody = [
+	body("password")
+		.isString()
+		.isLength({ min: 8, max: 72 })
+		.withMessage("La contraseña debe tener entre 8 y 72 caracteres"),
+];
 
 const listZonesQuery = [
 	query("includeInactive")
@@ -103,4 +109,4 @@ const lookupQuery = [
 		.toFloat(),
 ];
 
-export { createZoneBody, listZonesQuery, lookupQuery, updateZoneBody, zoneIdParam };
+export { createZoneBody, hardDeletePasswordBody, listZonesQuery, lookupQuery, updateZoneBody, zoneIdParam };

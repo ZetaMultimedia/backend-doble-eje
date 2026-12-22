@@ -2,6 +2,7 @@ import { isValidObjectId } from "mongoose";
 import type { Zone, ZoneArea } from "../models/zone.model.js";
 import { zoneServices } from "../services/zone.service.js";
 import { closeRings, polygonAreaKm2 } from "../utils/geo.js";
+import { authUseCases } from "./auth.useCases.js";
 
 interface ZoneInput {
 	name?: string;
@@ -82,11 +83,18 @@ export const zoneUseCases = {
 		}
 	},
 
-	delete: async (id: string) => {
+	delete: async (id: string, password: string, requesterId: string) => {
 		if (!isValidObjectId(id)) throw new Error("ZONE-NOT-FOUND");
-		const zone = await zoneServices.delete(id);
+		await authUseCases.verifyCurrentPassword(requesterId, password);
+		const zone = await zoneServices.findById(id);
 		if (!zone) throw new Error("ZONE-NOT-FOUND");
-		return zone;
+		const orderCount = await zoneServices.countOrders(id);
+		if (orderCount > 0) {
+			await zoneServices.markPendingDeletion(id, requesterId, `Tiene ${orderCount} pedido(s) asociado(s)`);
+			return { deferred: true };
+		}
+		await zoneServices.delete(id);
+		return { deferred: false };
 	},
 
 	// Which zone serves this point. Zones may overlap (e.g. "Centro" inside
