@@ -96,6 +96,7 @@ vi.mock("../src/services/product.service.js", () => ({
 			if (index < 0) return null;
 			return db.products.splice(index, 1)[0] ?? null;
 		},
+		countReferences: async () => 0,
 		categoryExists: async (id: string) => db.categories.has(id),
 	},
 }));

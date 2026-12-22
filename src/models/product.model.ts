@@ -25,6 +25,10 @@ interface Product {
 	images: ProductImage[];
 	createdAt: Date;
 	updatedAt: Date;
+	pendingDeletion: boolean;
+	pendingDeletionRequestedAt?: Date | null;
+	pendingDeletionRequestedBy?: Types.ObjectId | null;
+	pendingDeletionReason?: string;
 }
 
 // url + public_id: the public_id is needed to delete the image from Cloudinary.
@@ -93,6 +97,10 @@ const productSchema = new Schema<Product>(
 			type: [productImageSchema],
 			default: [],
 		},
+		pendingDeletion: { type: Boolean, default: false },
+		pendingDeletionRequestedAt: { type: Date, default: null },
+		pendingDeletionRequestedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+		pendingDeletionReason: { type: String, default: "" },
 	},
 	{ timestamps: true },
 );

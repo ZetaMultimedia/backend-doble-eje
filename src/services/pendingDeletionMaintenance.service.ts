@@ -3,6 +3,7 @@ import { CouponModel } from "../models/coupon.model.js";
 import { ProductModel } from "../models/product.model.js";
 import { OrderModel } from "../models/order.model.js";
 import { ZoneModel } from "../models/zone.model.js";
+import { KitModel } from "../models/kit.model.js";
 
 const DEFAULT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_BATCH_SIZE = 100;
@@ -87,8 +88,36 @@ export async function runPendingDeletionMaintenance(now = new Date()) {
 		deleted += result.deletedCount;
 	}
 
+	const productCandidates = await ProductModel.find({
+		active: false,
+		pendingDeletion: true,
+		pendingDeletionRequestedAt: { $lte: cutoff },
+	})
+		.sort({ pendingDeletionRequestedAt: 1 })
+		.limit(batchSize)
+		.select("_id");
+
+	for (const product of productCandidates) {
+		const productId = product._id;
+		const [orderReferences, kitReferences, couponReferences] = await Promise.all([
+			OrderModel.countDocuments({ "items.product_id": productId }),
+			KitModel.countDocuments({ "components.product_id": productId }),
+			CouponModel.countDocuments({ productIds: productId }),
+		]);
+		if (orderReferences + kitReferences + couponReferences > 0) {
+			retained += 1;
+			continue;
+		}
+		const result = await ProductModel.deleteOne({
+			_id: productId,
+			active: false,
+			pendingDeletion: true,
+		});
+		deleted += result.deletedCount;
+	}
+
 	return {
-		scanned: candidates.length + couponCandidates.length + zoneCandidates.length,
+		scanned: candidates.length + couponCandidates.length + zoneCandidates.length + productCandidates.length,
 		deleted,
 		retained,
 	};
