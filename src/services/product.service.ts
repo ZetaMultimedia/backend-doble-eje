@@ -1,8 +1,14 @@
 import { QueryFilter, SortOrder } from "mongoose";
 import { CategoryModel } from "../models/category.model.js";
 import { Product, ProductModel } from "../models/product.model.js";
+import { OrderModel } from "../models/order.model.js";
+import { KitModel } from "../models/kit.model.js";
+import { CouponModel } from "../models/coupon.model.js";
 
-type NewProduct = Omit<Product, "createdAt" | "updatedAt">;
+type NewProduct = Omit<
+	Product,
+	"createdAt" | "updatedAt" | "pendingDeletion" | "pendingDeletionRequestedAt" | "pendingDeletionRequestedBy" | "pendingDeletionReason"
+>;
 type ProductChanges = Partial<Omit<NewProduct, "createdBy_id">>;
 
 interface ListOptions {
@@ -41,15 +47,29 @@ export const productServices = {
 			runValidators: true,
 		}).populate("category_id", "name");
 	},
-	deactivate: async (id: string) => {
+	deactivate: async (id: string, requestedBy: string) => {
 		return await ProductModel.findByIdAndUpdate(
 			id,
-			{ active: false },
+			{
+				active: false,
+				pendingDeletion: true,
+				pendingDeletionRequestedAt: new Date(),
+				pendingDeletionRequestedBy: requestedBy,
+				pendingDeletionReason: "Solicitud de eliminación administrativa",
+			},
 			{ new: true },
 		);
 	},
 	permanentDelete: async (id: string) => {
 		return await ProductModel.findOneAndDelete({ _id: id, active: false });
+	},
+	countReferences: async (id: string) => {
+		const [orders, kits, coupons] = await Promise.all([
+			OrderModel.countDocuments({ "items.product_id": id }),
+			KitModel.countDocuments({ "components.product_id": id }),
+			CouponModel.countDocuments({ productIds: id }),
+		]);
+		return orders + kits + coupons;
 	},
 	// Undoes reserveStock when the order can't be completed.
 	releaseStock: async (id: string, quantity: number) => {

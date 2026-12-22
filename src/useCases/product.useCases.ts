@@ -214,16 +214,21 @@ export const productUseCases = {
 		return { ...base, items, page, limit, total, totalPages: Math.ceil(total / limit) };
 	},
 	// Soft delete: old orders keep referencing the product.
-	remove: async (id: string) => {
+	remove: async (id: string, requesterId: string) => {
 		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
-		const product = await productServices.deactivate(id);
+		const product = await productServices.deactivate(id, requesterId);
 		if (!product) throw new Error("PRODUCT-NOT-FOUND");
 	},
 	permanentDelete: async (id: string, password: string, userId: string) => {
 		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
 		await authUseCases.verifyCurrentPassword(userId, password);
+		const references = await productServices.countReferences(id);
+		if (references > 0) {
+			await productServices.deactivate(id, userId);
+			return { deferred: true };
+		}
 		const product = await productServices.permanentDelete(id);
 		if (!product) throw new Error("PRODUCT-MUST-BE-INACTIVE");
-		return product;
+		return { deferred: false, product };
 	},
 };

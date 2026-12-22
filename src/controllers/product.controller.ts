@@ -127,7 +127,7 @@ export const productControllers = {
 	},
 	remove: async (req: Request, res: Response) => {
 		try {
-			await productUseCases.remove(req.params.id as string);
+			await productUseCases.remove(req.params.id as string, req.user!.id);
 			return res.status(204).send();
 		} catch (error) {
 			return handleError(res, error, "delete product");
@@ -135,8 +135,10 @@ export const productControllers = {
 	},
 	permanentDelete: async (req: Request, res: Response) => {
 		try {
-			await productUseCases.permanentDelete(req.params.id as string, req.body.password, req.user!.id);
-			return res.status(204).send();
+			const result = await productUseCases.permanentDelete(req.params.id as string, req.body.password, req.user!.id);
+			return result.deferred
+				? res.status(202).json({ message: "Producto oculto y pendiente de eliminación por mantenimiento" })
+				: res.status(204).send();
 		} catch (error) {
 			return handleError(res, error, "permanently delete product");
 		}
