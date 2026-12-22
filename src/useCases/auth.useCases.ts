@@ -1,6 +1,8 @@
 import bcrypt from "bcryptjs";
 import { USER_ROLE, type NotificationPreferences } from "../models/user.model.js";
 import { userServices } from "../services/user.service.js";
+import { emailService } from "../services/email.service.js";
+import { createEmailToken, hashEmailToken } from "../utils/emailToken.js";
 import { signAccessToken } from "../utils/token.js";
 
 const SALT_ROUNDS = 12;
@@ -110,6 +112,36 @@ export const authUseCases = {
 		const updated = await userServices.updateById(id, { notificationPreferences: preferences });
 		if (!updated) throw new Error("USER-NOT-FOUND");
 		return updated.notificationPreferences;
+	},
+	verifyEmail: async (rawToken: string) => {
+		const user = await userServices.consumeEmailVerificationToken(hashEmailToken(rawToken));
+		if (!user) throw new Error("EMAIL-TOKEN-INVALID");
+		return toPublicUser(user);
+	},
+	requestPasswordReset: async (rawEmail: string) => {
+		const user = await userServices.findByEmail(normalizeEmail(rawEmail));
+		if (!user) return;
+
+		const { token, tokenHash, expiresAt } = createEmailToken();
+		await userServices.setPasswordResetToken(String(user._id), tokenHash, expiresAt);
+		const resetUrl = `${process.env.FRONTEND_URL ?? "http://localhost:5173"}/reset-password?token=${encodeURIComponent(token)}`;
+		try {
+			await emailService.send({
+				to: user.email,
+				subject: "Restablecé tu contraseña",
+				text: `Usá este enlace para restablecer tu contraseña: ${resetUrl}`,
+			});
+		} catch (error) {
+			console.error("No se pudo enviar el email de recuperación", error);
+		}
+	},
+	confirmPasswordReset: async (rawToken: string, password: string) => {
+		const passwordHash = await hashPassword(password);
+		const user = await userServices.consumePasswordResetToken(
+			hashEmailToken(rawToken),
+			passwordHash,
+		);
+		if (!user) throw new Error("PASSWORD-RESET-TOKEN-INVALID");
 	},
 };
 
