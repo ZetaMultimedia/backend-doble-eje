@@ -2,6 +2,7 @@ import { model, Schema } from "mongoose";
 import { USER_ROLE } from "./user.model.js";
 
 enum FEATURE_KEY {
+	FEATURE_ROLE_PERMISSIONS = "FEATURE_ROLE_PERMISSIONS",
 	KIT_COMPATIBILITY_UI = "KIT_COMPATIBILITY_UI",
 	WHATSAPP_NOTIFICATIONS = "WHATSAPP_NOTIFICATIONS",
 	EMAIL_NOTIFICATIONS = "EMAIL_NOTIFICATIONS",
@@ -16,6 +17,17 @@ enum FEATURE_AVAILABILITY {
 	UNDER_CONSTRUCTION = "UNDER_CONSTRUCTION",
 	DISABLED = "DISABLED",
 }
+
+const FEATURE_ACTIONS: Record<FEATURE_KEY, readonly string[]> = {
+	[FEATURE_KEY.FEATURE_ROLE_PERMISSIONS]: ["read", "manage"],
+	[FEATURE_KEY.KIT_COMPATIBILITY_UI]: ["read", "manage"],
+	[FEATURE_KEY.WHATSAPP_NOTIFICATIONS]: ["read", "manage", "send"],
+	[FEATURE_KEY.EMAIL_NOTIFICATIONS]: ["read", "manage", "send"],
+	[FEATURE_KEY.DIRECT_PURCHASE]: ["read", "buy", "manage"],
+	[FEATURE_KEY.WEB_PUSH]: ["read", "manage", "send"],
+	[FEATURE_KEY.DELIVERY_PANEL]: ["read_assigned", "update_delivery_status", "manage"],
+	[FEATURE_KEY.NOTIFICATION_PREFERENCES]: ["read_own", "update_own"],
+};
 
 interface FeatureRolePermission {
 	role: USER_ROLE;
@@ -65,4 +77,4 @@ const FeatureAccessModel = model<FeatureAccess>(
 );
 
 export type { FeatureAccess, FeatureRolePermission };
-export { FEATURE_AVAILABILITY, FEATURE_KEY, FeatureAccessModel };
+export { FEATURE_ACTIONS, FEATURE_AVAILABILITY, FEATURE_KEY, FeatureAccessModel };
