@@ -13,6 +13,11 @@ const includeInactiveQuery = query("includeInactive")
 	.isBoolean()
 	.withMessage("includeInactive debe ser true o false")
 	.toBoolean();
+const inactiveOnlyQuery = query("inactiveOnly")
+	.optional()
+	.isBoolean()
+	.withMessage("inactiveOnly debe ser true o false")
+	.toBoolean();
 
 const listProductsQuery = [
 	query("page")
@@ -38,6 +43,7 @@ const listProductsQuery = [
 		.withMessage("sort debe ser newest, price_asc, price_desc o name"),
 	query("subcategory").optional().isMongoId().withMessage("Sub-categoría inválida"),
 	includeInactiveQuery,
+	inactiveOnlyQuery,
 ];
 
 const compatibleQuery = [

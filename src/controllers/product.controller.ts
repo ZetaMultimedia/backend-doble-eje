@@ -60,6 +60,7 @@ export const productControllers = {
 				sort: queryParams.sort,
 				subcategory: queryParams.subcategory,
 				includeInactive: wantsInactive(req, queryParams.includeInactive),
+				inactiveOnly: wantsInactive(req, queryParams.inactiveOnly),
 			});
 			return res.status(200).json(result);
 		} catch (error) {
