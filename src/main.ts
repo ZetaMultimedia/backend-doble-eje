@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 import app from "./app.js";
 import { connectDB } from "./config/connectDb.js";
 import { seedMasterAdmin } from "./utils/seedMasterAdmin.js";
