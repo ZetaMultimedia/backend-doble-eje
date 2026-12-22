@@ -17,6 +17,7 @@ function handleError(res: Response, error: unknown, context: string) {
 			errors: [{ field: "area", message: "La zona no es válida: revisá que sus bordes no se crucen" }],
 		});
 	}
+	if (code === "INVALID-PASSWORD") return res.status(403).json({ message: "Contraseña incorrecta" });
 	console.error(`Error en ${context}`, error);
 	return res.status(500).json({ message: "Error interno del servidor" });
 }
@@ -94,8 +95,12 @@ export const zoneControllers = {
 	},
 	delete: async (req: Request, res: Response) => {
 		try {
-			await zoneUseCases.delete(req.params.id as string);
-			return res.status(200).json({ message: "Zona eliminada" });
+			const result = await zoneUseCases.delete(req.params.id as string, req.body.password, req.user!.id);
+			return res.status(result.deferred ? 202 : 200).json({
+				message: result.deferred
+					? "Zona oculta y pendiente de eliminación por mantenimiento"
+					: "Zona eliminada",
+			});
 		} catch (error) {
 			return handleError(res, error, "delete zone");
 		}

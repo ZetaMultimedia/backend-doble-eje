@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -13,6 +14,7 @@ let signAccessToken: typeof import("../src/utils/token").signAccessToken;
 let memoryServer: { stop: () => Promise<boolean> } | undefined;
 
 const BASE = "/api/zones";
+const ADMIN_PASSWORD = "Admin123!";
 
 // Rectangles around San Miguel de Tucumán, as [lng, lat] (GeoJSON order).
 // Leaflet gives open rings, so these are not closed on purpose.
@@ -45,7 +47,7 @@ async function createUser(role: string, email: string) {
 		firstName: "Test",
 		lastName: "User",
 		email,
-		passwordHash: "hash",
+		passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 4),
 		role,
 		isActive: true,
 	});
@@ -336,9 +338,34 @@ describe("GET, PATCH and DELETE /api/zones/:id", () => {
 		const url = `${BASE}/${created.body._id}`;
 
 		expect((await request(app).delete(url).set("Cookie", sessions.client)).status).toBe(403);
-		const res = await request(app).delete(url).set("Cookie", sessions.admin);
+		const res = await request(app).delete(url).set("Cookie", sessions.admin).send({ password: ADMIN_PASSWORD });
 		expect(res.status).toBe(200);
 		expect(await ZoneModel.countDocuments()).toBe(0);
-		expect((await request(app).delete(url).set("Cookie", sessions.admin)).status).toBe(404);
+		expect(
+			(await request(app).delete(url).set("Cookie", sessions.admin).send({ password: ADMIN_PASSWORD })).status,
+		).toBe(404);
+	});
+
+	it("hides a zone with order references and marks it for maintenance", async () => {
+		const { OrderModel } = await import("../src/models/order.model");
+		const created = await createZone({ name: "Centro", area: CENTRO, deliveryDays: [1] });
+		await OrderModel.create({
+			user_id: new mongoose.Types.ObjectId(),
+			items: [],
+			currency: "ARS",
+			delivery_zone_id: created.body._id,
+			total: 1000,
+			payment_method: "CASH",
+			status: "PAID",
+		});
+
+		const response = await request(app)
+			.delete(`${BASE}/${created.body._id}`)
+			.set("Cookie", sessions.admin)
+			.send({ password: ADMIN_PASSWORD });
+		expect(response.status).toBe(202);
+		const pending = await ZoneModel.findById(created.body._id);
+		expect(pending?.active).toBe(false);
+		expect(pending?.pendingDeletion).toBe(true);
 	});
 });

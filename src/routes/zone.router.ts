@@ -8,6 +8,7 @@ import {
 	lookupQuery,
 	updateZoneBody,
 	zoneIdParam,
+	hardDeletePasswordBody,
 } from "../validators/zone.validator.js";
 
 const zoneRouter = Router();
@@ -23,6 +24,13 @@ zoneRouter.get("/lookup", lookupQuery, handleValidation, zoneControllers.lookup)
 zoneRouter.get("/:id", adminOnly, zoneIdParam, handleValidation, zoneControllers.getById);
 zoneRouter.post("/", adminOnly, createZoneBody, handleValidation, zoneControllers.create);
 zoneRouter.patch("/:id", adminOnly, zoneIdParam, updateZoneBody, handleValidation, zoneControllers.update);
-zoneRouter.delete("/:id", adminOnly, zoneIdParam, handleValidation, zoneControllers.delete);
+zoneRouter.delete(
+	"/:id",
+	...adminOnly,
+	zoneIdParam,
+	hardDeletePasswordBody,
+	handleValidation,
+	zoneControllers.delete,
+);
 
 export { zoneRouter };

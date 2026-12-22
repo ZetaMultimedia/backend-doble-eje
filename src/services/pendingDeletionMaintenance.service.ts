@@ -2,6 +2,7 @@ import { CategoryModel } from "../models/category.model.js";
 import { CouponModel } from "../models/coupon.model.js";
 import { ProductModel } from "../models/product.model.js";
 import { OrderModel } from "../models/order.model.js";
+import { ZoneModel } from "../models/zone.model.js";
 
 const DEFAULT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_BATCH_SIZE = 100;
@@ -63,5 +64,32 @@ export async function runPendingDeletionMaintenance(now = new Date()) {
 		deleted += result.deletedCount;
 	}
 
-	return { scanned: candidates.length + couponCandidates.length, deleted, retained };
+	const zoneCandidates = await ZoneModel.find({
+		active: false,
+		pendingDeletion: true,
+		pendingDeletionRequestedAt: { $lte: cutoff },
+	})
+		.sort({ pendingDeletionRequestedAt: 1 })
+		.limit(batchSize)
+		.select("_id");
+
+	for (const zone of zoneCandidates) {
+		const references = await OrderModel.countDocuments({ delivery_zone_id: zone._id });
+		if (references > 0) {
+			retained += 1;
+			continue;
+		}
+		const result = await ZoneModel.deleteOne({
+			_id: zone._id,
+			active: false,
+			pendingDeletion: true,
+		});
+		deleted += result.deletedCount;
+	}
+
+	return {
+		scanned: candidates.length + couponCandidates.length + zoneCandidates.length,
+		deleted,
+		retained,
+	};
 }

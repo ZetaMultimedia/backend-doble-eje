@@ -1,4 +1,4 @@
-import { model, Schema } from "mongoose";
+import { model, Schema, Types } from "mongoose";
 
 // A delivery zone drawn by the admin on the map (Leaflet), with the days it
 // is served. MongoDB answers "which zone contains this point?" with a
@@ -24,6 +24,10 @@ interface Zone {
 	areaKm2: number;
 	createdAt: Date;
 	updatedAt: Date;
+	pendingDeletion: boolean;
+	pendingDeletionRequestedAt?: Date | null;
+	pendingDeletionRequestedBy?: Types.ObjectId | null;
+	pendingDeletionReason?: string;
 }
 
 const areaSchema = new Schema<ZoneArea>(
@@ -43,6 +47,10 @@ const zoneSchema = new Schema<Zone>(
 		color: { type: String, trim: true, default: "#c8101c" },
 		active: { type: Boolean, default: true },
 		areaKm2: { type: Number, required: true, min: 0 },
+		pendingDeletion: { type: Boolean, default: false },
+		pendingDeletionRequestedAt: { type: Date, default: null },
+		pendingDeletionRequestedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+		pendingDeletionReason: { type: String, default: "" },
 	},
 	{ timestamps: true },
 );
