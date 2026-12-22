@@ -10,6 +10,8 @@ import { kitUseCases } from "./kit.useCases.js";
 import { KitOrderSnapshot } from "../models/order.model.js";
 import { CURRENCY } from "../models/product.model.js";
 import { ZoneModel } from "../models/zone.model.js";
+import { NOTIFICATION_EVENT } from "../models/notification.model.js";
+import { notificationEventService } from "../services/notificationEvent.service.js";
 
 type ManualData = Partial<Pick<Order,
 	"source" | "customer_name" | "history" | "payment_method" |
@@ -180,7 +182,7 @@ export const orderUseCases = {
 				couponRedeemed = true;
 			}
 			const discount = coupon?.discount ?? 0;
-			return await orderServices.create({
+			const created = await orderServices.create({
 				user_id: new Types.ObjectId(userId),
 				items,
 				subtotal,
@@ -196,6 +198,18 @@ export const orderUseCases = {
 				payment_method: orderExtra.payment_method ?? PAYMENT_METHOD.CASH,
 				payment_status: PAYMENT_STATUS.PENDING,
 			});
+			void notificationEventService
+				.emit({
+					userId,
+					event: NOTIFICATION_EVENT.PAYMENT_PENDING,
+					data: {
+						orderId: String(created._id),
+						paymentMethod: created.payment_method,
+					},
+					dedupeKey: `order:${String(created._id)}:payment-pending`,
+				})
+				.catch((error) => console.error("Error al crear notificación de pago pendiente", error));
+			return created;
 		} catch (error) {
 			await rollback();
 			throw error;
@@ -280,6 +294,22 @@ export const orderUseCases = {
 				reservedQuantities(updated).map(([productId, quantity]) => productServices.releaseStock(productId, quantity)),
 			);
 			if (updated.coupon) await couponServices.release(updated.coupon);
+		}
+		if (status === ORDER_STATUS.SCHEDULED && updated.scheduled_delivery_date) {
+			const scheduledAt = new Date(updated.scheduled_delivery_date);
+			void notificationEventService
+				.emit({
+					userId: String(updated.user_id),
+					event: NOTIFICATION_EVENT.SHIPPING_SCHEDULED,
+					data: {
+						orderId: String(updated._id),
+						scheduledDeliveryDate: scheduledAt.toISOString(),
+						scheduledDeliveryDay: updated.scheduled_delivery_day,
+					},
+					scheduledAt,
+					dedupeKey: `order:${String(updated._id)}:shipping-scheduled:${scheduledAt.toISOString()}`,
+				})
+				.catch((error) => console.error("Error al crear notificación de entrega programada", error));
 		}
 		return updated;
 	},
