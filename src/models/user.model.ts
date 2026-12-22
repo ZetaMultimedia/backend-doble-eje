@@ -16,6 +16,11 @@ interface User {
 	passwordHash: string;
 	role: USER_ROLE;
 	isActive: boolean;
+	emailVerified: boolean;
+	emailVerificationTokenHash?: string;
+	emailVerificationExpiresAt?: Date;
+	passwordResetTokenHash?: string;
+	passwordResetExpiresAt?: Date;
 	notificationPreferences: NotificationPreferences;
 	createdAt: Date;
 	updatedAt: Date;
@@ -66,6 +71,11 @@ const userSchema = new Schema<User>(
 			required: true,
 			default: true,
 		},
+		emailVerified: { type: Boolean, required: true, default: true },
+		emailVerificationTokenHash: { type: String, select: false },
+		emailVerificationExpiresAt: { type: Date, select: false },
+		passwordResetTokenHash: { type: String, select: false },
+		passwordResetExpiresAt: { type: Date, select: false },
 		notificationPreferences: {
 			channels: {
 				inApp: { type: Boolean, default: true },
