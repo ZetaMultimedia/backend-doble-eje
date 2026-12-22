@@ -4,6 +4,7 @@ type StoredNotification = {
 	_id: string;
 	userId: string;
 	createdAt: Date;
+	scheduledAt?: Date;
 	readAt?: Date;
 };
 
@@ -11,6 +12,13 @@ const store = vi.hoisted(() => ({ notifications: [] as StoredNotification[] }));
 
 function matches(notification: StoredNotification, filter: Record<string, unknown>) {
 	return Object.entries(filter).every(([key, value]) => {
+		if (key === "$or" && Array.isArray(value)) {
+			return value.some((branch) => matches(notification, branch as Record<string, unknown>));
+		}
+		if (key === "scheduledAt" && value && typeof value === "object") {
+			if ("$exists" in value) return (value as { $exists: boolean }).$exists === (notification.scheduledAt !== undefined);
+			if ("$lte" in value) return !notification.scheduledAt || notification.scheduledAt <= (value as { $lte: Date }).$lte;
+		}
 		if (key === "readAt" && value && typeof value === "object" && "$exists" in value) {
 			return (value as { $exists: boolean }).$exists === (notification.readAt !== undefined);
 		}
@@ -64,6 +72,7 @@ beforeEach(() => {
 		{ _id: "a1", userId: "user-a", createdAt: new Date("2026-01-03") },
 		{ _id: "a2", userId: "user-a", createdAt: new Date("2026-01-02") },
 		{ _id: "b1", userId: "user-b", createdAt: new Date("2026-01-01") },
+		{ _id: "future", userId: "user-a", createdAt: new Date("2026-01-04"), scheduledAt: new Date("2027-01-05") },
 	];
 	vi.clearAllMocks();
 });
@@ -75,7 +84,10 @@ describe("notification service ownership", () => {
 		expect(result.items.map((item) => item._id)).toEqual(["a1", "a2"]);
 		expect(result.total).toBe(2);
 		expect(result.unread).toBe(2);
-		expect(model.find).toHaveBeenCalledWith({ userId: "user-a" });
+		expect(model.find).toHaveBeenCalledWith({
+			userId: "user-a",
+			$or: [{ scheduledAt: { $exists: false } }, { scheduledAt: { $lte: expect.any(Date) } }],
+		});
 	});
 
 	it("cannot mark another user's notification as read", async () => {
@@ -88,7 +100,7 @@ describe("notification service ownership", () => {
 	it("marks all notifications only for the requested user", async () => {
 		const result = await notificationServices.markAllRead("user-a");
 
-		expect(result.modifiedCount).toBe(2);
+		expect(result.modifiedCount).toBe(3);
 		expect(store.notifications.filter((item) => item.userId === "user-a").every((item) => item.readAt)).toBe(true);
 		expect(store.notifications.find((item) => item.userId === "user-b")?.readAt).toBeUndefined();
 	});

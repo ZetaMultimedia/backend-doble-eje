@@ -6,7 +6,10 @@ const notificationServices = {
 
 	listMine: async (userId: string, page: number, limit: number) => {
 		const skip = (page - 1) * limit;
-		const filter = { userId };
+		const filter = {
+			userId,
+			$or: [{ scheduledAt: { $exists: false } }, { scheduledAt: { $lte: new Date() } }],
+		};
 		const [items, total, unread] = await Promise.all([
 			NotificationModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
 			NotificationModel.countDocuments(filter),

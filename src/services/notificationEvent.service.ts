@@ -6,6 +6,7 @@ import {
 import { isValidObjectId, Types } from "mongoose";
 import { userServices } from "./user.service.js";
 import { notificationServices } from "./notification.service.js";
+import { isEmailConfigured } from "../config/email.config.js";
 
 type EventPayload = {
 	userId: string;
@@ -55,7 +56,7 @@ function enabledChannels(preferences: {
 }) {
 	return [
 		preferences.channels.inApp ? NOTIFICATION_CHANNEL.IN_APP : undefined,
-		preferences.channels.email ? NOTIFICATION_CHANNEL.EMAIL : undefined,
+		preferences.channels.email && isEmailConfigured() ? NOTIFICATION_CHANNEL.EMAIL : undefined,
 		preferences.channels.push ? NOTIFICATION_CHANNEL.PUSH : undefined,
 		preferences.channels.whatsapp ? NOTIFICATION_CHANNEL.WHATSAPP : undefined,
 	].filter((channel): channel is NOTIFICATION_CHANNEL => channel !== undefined);
