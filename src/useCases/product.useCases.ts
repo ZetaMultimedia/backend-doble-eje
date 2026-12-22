@@ -21,6 +21,7 @@ interface ListQuery {
 	search?: string;
 	sort?: string;
 	includeInactive?: boolean;
+	inactiveOnly?: boolean;
 	subcategory?: string;
 }
 
@@ -66,8 +67,12 @@ async function assertSubcategory(subcategoryId: string, categoryId: string) {
 export const productUseCases = {
 	// Public catalog: only active products. The admin panel can include the
 	// inactive ones (the controller only allows it for admins).
-	list: async ({ page, limit, category, search, sort, includeInactive, subcategory }: ListQuery) => {
-		const filter: Record<string, unknown> = includeInactive ? {} : { active: true, hidden: false };
+	list: async ({ page, limit, category, search, sort, includeInactive, inactiveOnly, subcategory }: ListQuery) => {
+		const filter: Record<string, unknown> = inactiveOnly
+			? { active: false }
+			: includeInactive
+				? {}
+				: { active: true, hidden: false };
 		if (category) filter.category_id = category;
 		if (subcategory) filter.subcategory_id = subcategory;
 		if (search) filter.name = { $regex: escapeRegex(search), $options: "i" };

@@ -284,6 +284,17 @@ describe("GET /api/products", () => {
 		expect(names(asMaster)).toEqual(["Sierra oculta"]);
 	});
 
+	it("provides an admin-only inactive-products view for the bin", async () => {
+		const admin = sessionFor(USER_ROLE.ADMIN);
+		const res = await request(app)
+			.get("/api/products?includeInactive=true&inactiveOnly=true")
+			.set("Cookie", admin);
+
+		expect(res.status).toBe(200);
+		expect(res.body.total).toBe(1);
+		expect(res.body.items[0]).toMatchObject({ name: "Sierra oculta", active: false });
+	});
+
 	it("keeps working as a visitor with an expired or invalid session cookie", async () => {
 		const res = await request(app)
 			.get("/api/products?includeInactive=true")
