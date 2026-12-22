@@ -1,4 +1,5 @@
 import request from "supertest";
+import bcrypt from "bcryptjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // No real database: connectDB, the user service (used by requireAuth) and the
@@ -20,7 +21,7 @@ interface StoredProduct {
 }
 
 const db = vi.hoisted(() => ({
-	users: [] as { _id: string; email: string; role: string; active: boolean }[],
+	users: [] as { _id: string; email: string; role: string; active: boolean; passwordHash?: string }[],
 	products: [] as StoredProduct[],
 	categories: new Set<string>(),
 	nextId: 1,
@@ -37,6 +38,7 @@ vi.mock("../src/services/user.service.js", () => ({
 	userServices: {
 		findByEmail: async () => null,
 		findById: async (id: string) => db.users.find((user) => user._id === id) ?? null,
+		findByIdWithPasswordHash: async (id: string) => db.users.find((user) => user._id === id) ?? null,
 		create: async () => null,
 	},
 }));
@@ -88,6 +90,11 @@ vi.mock("../src/services/product.service.js", () => ({
 			if (!product) return null;
 			product.active = false;
 			return product;
+		},
+		permanentDelete: async (id: string) => {
+			const index = db.products.findIndex((stored) => stored._id === id && !stored.active);
+			if (index < 0) return null;
+			return db.products.splice(index, 1)[0] ?? null;
 		},
 		categoryExists: async (id: string) => db.categories.has(id),
 	},
@@ -446,6 +453,30 @@ describe("DELETE /api/products/:id", () => {
 			.delete(`/api/products/${"0".repeat(24)}`)
 			.set("Cookie", sessionFor(USER_ROLE.ADMIN));
 		expect(res.status).toBe(404);
+	});
+});
+
+describe("DELETE /api/products/:id/permanent", () => {
+	it("requires the current password and permanently removes an inactive product", async () => {
+		const admin = sessionFor(USER_ROLE.ADMIN);
+		db.users[0]!.passwordHash = await bcrypt.hash("Admin123!", 4);
+		const created = await request(app).post("/api/products").set("Cookie", admin).send(validProduct);
+
+		const wrongPassword = await request(app)
+			.delete(`/api/products/${created.body._id}/permanent`)
+			.set("Cookie", admin)
+			.send({ password: "Wrong123!" });
+		expect(wrongPassword.status).toBe(403);
+		expect(db.products).toHaveLength(1);
+
+		await request(app).delete(`/api/products/${created.body._id}`).set("Cookie", admin);
+		const deleted = await request(app)
+			.delete(`/api/products/${created.body._id}/permanent`)
+			.set("Cookie", admin)
+			.send({ password: "Admin123!" });
+
+		expect(deleted.status).toBe(204);
+		expect(db.products).toHaveLength(0);
 	});
 });
 

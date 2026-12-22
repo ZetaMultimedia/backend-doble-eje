@@ -20,6 +20,12 @@ function handleError(res: Response, error: unknown, context: string) {
 	if (code === "PRODUCT-NOT-FOUND") {
 		return res.status(404).json({ message: "Producto no encontrado" });
 	}
+	if (code === "INVALID-PASSWORD") {
+		return res.status(403).json({ message: "Contraseña incorrecta" });
+	}
+	if (code === "PRODUCT-MUST-BE-INACTIVE") {
+		return res.status(409).json({ message: "Solo se pueden eliminar definitivamente productos de la papelera" });
+	}
 	if (code === "SUBCATEGORY-INVALID") {
 		return res.status(400).json({
 			message: "Datos inválidos",
@@ -125,6 +131,14 @@ export const productControllers = {
 			return res.status(204).send();
 		} catch (error) {
 			return handleError(res, error, "delete product");
+		}
+	},
+	permanentDelete: async (req: Request, res: Response) => {
+		try {
+			await productUseCases.permanentDelete(req.params.id as string, req.body.password, req.user!.id);
+			return res.status(204).send();
+		} catch (error) {
+			return handleError(res, error, "permanently delete product");
 		}
 	},
 };

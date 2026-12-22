@@ -48,6 +48,9 @@ export const productServices = {
 			{ new: true },
 		);
 	},
+	permanentDelete: async (id: string) => {
+		return await ProductModel.findOneAndDelete({ _id: id, active: false });
+	},
 	// Undoes reserveStock when the order can't be completed.
 	releaseStock: async (id: string, quantity: number) => {
 		return await ProductModel.updateOne({ _id: id }, { $inc: { stock: quantity } });
