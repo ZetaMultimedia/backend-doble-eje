@@ -3,6 +3,12 @@ import { USER_ROLE, type NotificationPreferences } from "../models/user.model.js
 
 const SAFE_USER_SELECT = "-passwordHash";
 
+function assertFutureExpiry(expiresAt: Date) {
+	if (!(expiresAt instanceof Date) || Number.isNaN(expiresAt.getTime()) || expiresAt <= new Date()) {
+		throw new Error("EMAIL-TOKEN-EXPIRY-INVALID");
+	}
+}
+
 export interface CreateUserData {
 	firstName: string;
 	lastName: string;
@@ -20,6 +26,11 @@ export interface UpdateUserData {
 	role?: USER_ROLE;
 	isActive?: boolean;
 	notificationPreferences?: NotificationPreferences;
+	emailVerified?: boolean;
+	emailVerificationTokenHash?: string;
+	emailVerificationExpiresAt?: Date;
+	passwordResetTokenHash?: string;
+	passwordResetExpiresAt?: Date;
 }
 
 type LegacyCreateUserData = {
@@ -74,6 +85,68 @@ export const userServices = {
 			runValidators: true,
 		}).select(SAFE_USER_SELECT);
 	},
+
+	setEmailVerificationToken: async (id: string, tokenHash: string, expiresAt: Date) => {
+		assertFutureExpiry(expiresAt);
+		return UserModel.findByIdAndUpdate(
+			id,
+			{ emailVerificationTokenHash: tokenHash, emailVerificationExpiresAt: expiresAt },
+			{ new: true, runValidators: true },
+		).select(SAFE_USER_SELECT);
+	},
+
+	findByEmailVerificationToken: async (tokenHash: string) =>
+	UserModel.findOne({
+			emailVerificationTokenHash: tokenHash,
+			emailVerificationExpiresAt: { $gt: new Date() },
+		}).select(`${SAFE_USER_SELECT} +emailVerificationTokenHash +emailVerificationExpiresAt`),
+
+	consumeEmailVerificationToken: async (tokenHash: string) =>
+		UserModel.findOneAndUpdate(
+			{
+				emailVerificationTokenHash: tokenHash,
+				emailVerificationExpiresAt: { $gt: new Date() },
+			},
+			{
+				$set: { emailVerified: true },
+				$unset: {
+					emailVerificationTokenHash: "",
+					emailVerificationExpiresAt: "",
+				},
+			},
+			{ new: true, runValidators: true },
+		).select(SAFE_USER_SELECT),
+
+	setPasswordResetToken: async (id: string, tokenHash: string, expiresAt: Date) => {
+		assertFutureExpiry(expiresAt);
+		return UserModel.findByIdAndUpdate(
+			id,
+			{ passwordResetTokenHash: tokenHash, passwordResetExpiresAt: expiresAt },
+			{ new: true, runValidators: true },
+		).select(SAFE_USER_SELECT);
+	},
+
+	findByPasswordResetToken: async (tokenHash: string) =>
+	UserModel.findOne({
+			passwordResetTokenHash: tokenHash,
+			passwordResetExpiresAt: { $gt: new Date() },
+		}).select(`${SAFE_USER_SELECT} +passwordResetTokenHash +passwordResetExpiresAt`),
+
+	consumePasswordResetToken: async (tokenHash: string, passwordHash: string) =>
+		UserModel.findOneAndUpdate(
+			{
+				passwordResetTokenHash: tokenHash,
+				passwordResetExpiresAt: { $gt: new Date() },
+			},
+			{
+				$set: { passwordHash },
+				$unset: {
+					passwordResetTokenHash: "",
+					passwordResetExpiresAt: "",
+				},
+			},
+			{ new: true, runValidators: true },
+		).select(SAFE_USER_SELECT),
 
 	deleteById: async (id: string) => {
 		return await UserModel.findByIdAndUpdate(
