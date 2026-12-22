@@ -17,6 +17,7 @@ export const productServices = {
 		const [items, total] = await Promise.all([
 			ProductModel.find(filter)
 				.populate("category_id", "name")
+				.populate("subcategory_id", "name")
 				.sort(sort)
 				.skip(skip)
 				.limit(limit),
