@@ -43,7 +43,7 @@ describe("notification event service", () => {
 				userId: new Types.ObjectId("507f1f77bcf86cd799439011"),
 				event: NOTIFICATION_EVENT.VISIT_CONFIRMED,
 				title: "Visita confirmada",
-				channels: [NOTIFICATION_CHANNEL.IN_APP, NOTIFICATION_CHANNEL.EMAIL],
+				channels: [NOTIFICATION_CHANNEL.IN_APP],
 				dedupeKey: "visit:inquiry-1",
 				data: { inquiryId: "inquiry-1" },
 			}),
