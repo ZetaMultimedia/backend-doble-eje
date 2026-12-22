@@ -1,5 +1,6 @@
 import { notificationDispatcher } from "./notificationDispatcher.service.js";
 import { notificationReminderService } from "./notificationReminder.service.js";
+import { runPendingDeletionMaintenance } from "./pendingDeletionMaintenance.service.js";
 
 const DEFAULT_INTERVAL_MS = 60_000;
 
@@ -16,8 +17,11 @@ export function startNotificationScheduler() {
 		try {
 			await notificationReminderService.generate();
 			await notificationDispatcher.dispatchDue();
+			if (process.env.PENDING_DELETION_MAINTENANCE_ENABLED === "true") {
+				await runPendingDeletionMaintenance();
+			}
 		} catch (error) {
-			console.error("Error al procesar notificaciones programadas", error);
+			console.error("Error al procesar tareas programadas", error);
 		} finally {
 			running = false;
 		}

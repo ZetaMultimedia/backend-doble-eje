@@ -4,6 +4,10 @@ interface Category {
 	name: string;
 	description: string;
 	isActive: boolean;
+	pendingDeletion: boolean;
+	pendingDeletionRequestedAt?: Date | null;
+	pendingDeletionRequestedBy?: Types.ObjectId | null;
+	pendingDeletionReason?: string;
 	parent_id?: Types.ObjectId | null;
 	subcategories: Types.ObjectId[];
 	createdAt: Date;
@@ -29,6 +33,10 @@ const categorySchema = new Schema<Category>(
 			required: true,
 			default: true,
 		},
+		pendingDeletion: { type: Boolean, required: true, default: false },
+		pendingDeletionRequestedAt: { type: Date, default: null },
+		pendingDeletionRequestedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+		pendingDeletionReason: { type: String, default: "" },
 	},
 	{ timestamps: true },
 );

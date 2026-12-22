@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { categoryControllers } from "../controllers/category.controller.js";
 import {categoryIdValidator,
-  createCategoryValidator,
+   createCategoryValidator,
+   hardDeletePasswordValidator,
   listCategoriesValidator,
   updateCategoryValidator,
 } from "../middleware/category.middleware.js";
@@ -23,11 +24,11 @@ categoryRouter.get(
   categoryControllers.list,
 );
 categoryRouter.get(
-  "/:id",
-  optionalAuth,
-  categoryIdValidator,
-  validator,
-  categoryControllers.getById,
+	"/:id",
+	optionalAuth,
+	categoryIdValidator,
+	validator,
+	categoryControllers.getById,
 );
 
 categoryRouter.post(
@@ -51,6 +52,7 @@ categoryRouter.delete(
   requireAuth,
   requireRoles(...ADMIN_ROLES),
   categoryIdValidator,
+  hardDeletePasswordValidator,
   validator,
   categoryControllers.delete,
 );

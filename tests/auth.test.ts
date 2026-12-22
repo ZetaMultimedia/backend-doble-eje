@@ -128,6 +128,18 @@ describe("POST /api/auth/register", () => {
 		expect(sessionCookie(res)).toContain("HttpOnly");
 	});
 
+	it("sets a persistent cookie only when rememberMe is enabled", async () => {
+		const session = await request(app)
+			.post("/api/auth/login")
+			.send({ email: newUser.email, password: newUser.password });
+		const remembered = await request(app)
+			.post("/api/auth/login")
+			.send({ email: newUser.email, password: newUser.password, rememberMe: true });
+
+		expect(sessionCookie(session)).not.toContain("Max-Age=");
+		expect(sessionCookie(remembered)).toContain("Max-Age=");
+	});
+
 	it("returns the same 401 for a wrong password and an unknown email", async () => {
 		const wrongPassword = await request(app)
 			.post("/api/auth/login")

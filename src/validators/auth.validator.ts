@@ -30,6 +30,10 @@ const loginValidator = [
 		.isString()
 		.notEmpty()
 		.withMessage("La contraseña es obligatoria"),
+	body("rememberMe")
+		.optional()
+		.isBoolean({ strict: true })
+		.withMessage("rememberMe debe ser booleano"),
 ];
 
 const emailTokenFieldsValidator = [
