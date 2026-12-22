@@ -94,4 +94,41 @@ export const authControllers = {
 			return res.status(500).json({ message: "Error interno del servidor" });
 		}
 	},
+	verifyEmail: async (req: Request, res: Response) => {
+		try {
+			const { token } = matchedData(req, { locations: ["body"] });
+			await authUseCases.verifyEmail(token);
+			return res.status(200).json({ message: "Email verificado" });
+		} catch (error) {
+			if (errorCode(error) === "EMAIL-TOKEN-INVALID") {
+				return res.status(400).json({ message: "El token es inválido o expiró" });
+			}
+			console.error("Error al verificar email", error);
+			return res.status(500).json({ message: "Error interno del servidor" });
+		}
+	},
+	requestPasswordReset: async (req: Request, res: Response) => {
+		const message = "Si la cuenta existe, recibirás instrucciones para restablecer la contraseña";
+		try {
+			const { email } = matchedData(req, { locations: ["body"] });
+			await authUseCases.requestPasswordReset(email);
+			return res.status(202).json({ message });
+		} catch (error) {
+			console.error("Error al solicitar recuperación de contraseña", error);
+			return res.status(202).json({ message });
+		}
+	},
+	confirmPasswordReset: async (req: Request, res: Response) => {
+		try {
+			const { token, password } = matchedData(req, { locations: ["body"] });
+			await authUseCases.confirmPasswordReset(token, password);
+			return res.status(200).json({ message: "Contraseña actualizada" });
+		} catch (error) {
+			if (errorCode(error) === "PASSWORD-RESET-TOKEN-INVALID") {
+				return res.status(400).json({ message: "El token es inválido o expiró" });
+			}
+			console.error("Error al restablecer contraseña", error);
+			return res.status(500).json({ message: "Error interno del servidor" });
+		}
+	},
 };

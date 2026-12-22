@@ -5,12 +5,17 @@ import { createAuthRateLimiter } from "../middleware/security.js";
 import { notificationPreferencesBody } from "../validators/notification.validator.js";
 import {
 	handleValidation,
+	emailTokenValidator,
 	loginValidator,
+	passwordResetConfirmValidator,
+	passwordResetRequestValidator,
 	registerValidator,
 } from "../validators/auth.validator.js";
 
 const authRouter = Router();
 const authRateLimiter = createAuthRateLimiter();
+const passwordResetRequestRateLimiter = createAuthRateLimiter(5);
+const passwordResetConfirmRateLimiter = createAuthRateLimiter(10);
 
 authRouter.post(
 	"/register",
@@ -35,6 +40,26 @@ authRouter.patch(
 	notificationPreferencesBody,
 	handleValidation,
 	authControllers.updateNotificationPreferences,
+);
+authRouter.post(
+	"/verify-email",
+	emailTokenValidator,
+	handleValidation,
+	authControllers.verifyEmail,
+);
+authRouter.post(
+	"/password-reset/request",
+	passwordResetRequestRateLimiter,
+	passwordResetRequestValidator,
+	handleValidation,
+	authControllers.requestPasswordReset,
+);
+authRouter.post(
+	"/password-reset/confirm",
+	passwordResetConfirmRateLimiter,
+	passwordResetConfirmValidator,
+	handleValidation,
+	authControllers.confirmPasswordReset,
 );
 
 export { authRouter };
