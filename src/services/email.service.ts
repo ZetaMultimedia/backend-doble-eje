@@ -1,3 +1,4 @@
+import nodemailer from "nodemailer";
 import { getEmailConfig, isEmailConfigured } from "../config/email.config.js";
 
 interface EmailMessage {
@@ -13,11 +14,26 @@ export const emailService = {
 		provider: "gmail-smtp",
 	}),
 
-	send: async (_message: EmailMessage) => {
-		if (!isEmailConfigured()) throw new Error("EMAIL-NOT-CONFIGURED");
-		// SMTP transport is intentionally added after Gmail credentials are configured.
-		void getEmailConfig();
-		throw new Error("EMAIL-PROVIDER-NOT-IMPLEMENTED");
+	send: async (message: EmailMessage) => {
+		const config = getEmailConfig();
+		if (!isEmailConfigured(config)) throw new Error("EMAIL-NOT-CONFIGURED");
+
+		const transport = nodemailer.createTransport({
+			host: config.host,
+			port: config.port,
+			secure: config.secure,
+			auth: {
+				user: config.user,
+				pass: config.password,
+			},
+		});
+		return transport.sendMail({
+			from: config.from,
+			to: message.to,
+			subject: message.subject,
+			text: message.text,
+			html: message.html,
+		});
 	},
 };
 
