@@ -3,10 +3,10 @@ import { AUTH_COOKIE_NAME, getAuthCookieOptions } from "../config/auth.config.js
 import { authUseCases } from "../useCases/auth.useCases.js";
 import { matchedData } from "express-validator";
 
-function setSessionCookie(res: Response, token: string, expiresAt: Date) {
+function setSessionCookie(res: Response, token: string, expiresAt: Date, rememberMe: boolean) {
 	res.cookie(AUTH_COOKIE_NAME, token, {
 		...getAuthCookieOptions(),
-		maxAge: Math.max(expiresAt.getTime() - Date.now(), 0),
+		...(rememberMe && { maxAge: Math.max(expiresAt.getTime() - Date.now(), 0) }),
 	});
 }
 
@@ -36,7 +36,7 @@ export const authControllers = {
 				req.body.email,
 				req.body.password,
 			);
-			setSessionCookie(res, token, expiresAt);
+			setSessionCookie(res, token, expiresAt, req.body.rememberMe === true);
 			return res.status(200).json({ user });
 		} catch (error) {
 			if (errorCode(error) === "INVALID-CREDENTIALS") {

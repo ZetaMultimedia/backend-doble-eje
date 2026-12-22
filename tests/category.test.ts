@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
 import mongoose, { Types } from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -9,6 +10,7 @@ let app: App;
 let CategoryModel: typeof import("../src/models/category.model").CategoryModel;
 let ProductModel: typeof import("../src/models/product.model").ProductModel;
 let UserModel: typeof import("../src/models/user.model").UserModel;
+let runPendingDeletionMaintenance: typeof import("../src/services/pendingDeletionMaintenance.service").runPendingDeletionMaintenance;
 
 let memoryServer: { stop: () => Promise<boolean> } | undefined;
 let adminToken: string;
@@ -16,6 +18,7 @@ let clientToken: string;
 let adminId: Types.ObjectId;
 
 const BASE = "/api/categories";
+const ADMIN_PASSWORD = "Admin123!";
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 function signToken(id: Types.ObjectId) {
@@ -52,6 +55,7 @@ beforeAll(async () => {
   ({ CategoryModel } = await import("../src/models/category.model"));
   ({ ProductModel } = await import("../src/models/product.model"));
   ({ UserModel } = await import("../src/models/user.model"));
+  ({ runPendingDeletionMaintenance } = await import("../src/services/pendingDeletionMaintenance.service"));
   app = (await import("../src/app")).default;
 
   await mongoose.connect(process.env.MONGO_URI);
@@ -78,7 +82,7 @@ beforeEach(async () => {
     firstName: "Ada",
     lastName: "Admin",
     email: "admin@test.com",
-    passwordHash: "hash",
+     passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 4),
     role: USER_ROLE.ADMIN,
     isActive: true,
   });
@@ -440,42 +444,62 @@ describe("DELETE /api/categories/:id", () => {
     const category = await CategoryModel.create({ name: "Taladro" });
     const res = await request(app)
       .delete(`${BASE}/${category._id}`)
-      .set(auth(adminToken));
+      .set(auth(adminToken))
+      .send({ password: ADMIN_PASSWORD });
     expect(res.status).toBe(200);
     expect(await CategoryModel.findById(category._id)).toBeNull();
+  });
+
+  it("rechaza una contraseña incorrecta", async () => {
+    const category = await CategoryModel.create({ name: "Taladro" });
+    const res = await request(app)
+      .delete(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ password: "Wrong123!" });
+    expect(res.status).toBe(403);
+    expect(await CategoryModel.findById(category._id)).not.toBeNull();
   });
 
   it("devuelve 404 si no existe", async () => {
     const res = await request(app)
       .delete(`${BASE}/${new Types.ObjectId()}`)
-      .set(auth(adminToken));
+      .set(auth(adminToken))
+      .send({ password: ADMIN_PASSWORD });
     expect(res.status).toBe(404);
   });
 
   it("devuelve 400 si el id no es válido", async () => {
-    const res = await request(app).delete(`${BASE}/abc`).set(auth(adminToken));
+    const res = await request(app)
+      .delete(`${BASE}/abc`)
+      .set(auth(adminToken))
+      .send({ password: ADMIN_PASSWORD });
     expect(res.status).toBe(400);
   });
 
-  it("devuelve 409 y NO elimina si la categoría tiene productos", async () => {
+  it("oculta y programa la categoría si tiene productos", async () => {
     const category = await CategoryModel.create({ name: "Taladro" });
     await createProductIn(category._id);
     const res = await request(app)
       .delete(`${BASE}/${category._id}`)
-      .set(auth(adminToken));
-    expect(res.status).toBe(409);
-    expect(res.body.message).toContain("isActive");
-    expect(await CategoryModel.findById(category._id)).not.toBeNull();
+      .set(auth(adminToken))
+      .send({ password: ADMIN_PASSWORD });
+    expect(res.status).toBe(202);
+    expect(res.body.message).toContain("pendiente");
+    const pending = await CategoryModel.findById(category._id);
+    expect(pending).not.toBeNull();
+    expect(pending?.isActive).toBe(false);
+    expect(pending?.pendingDeletion).toBe(true);
   });
 
-  it("bloquea el borrado aunque los productos estén inactivos", async () => {
+  it("programa la eliminación aunque los productos estén inactivos", async () => {
     const category = await CategoryModel.create({ name: "Taladro" });
     const product = await createProductIn(category._id);
     await ProductModel.updateOne({ _id: product._id }, { active: false });
     const res = await request(app)
       .delete(`${BASE}/${category._id}`)
-      .set(auth(adminToken));
-    expect(res.status).toBe(409);
+      .set(auth(adminToken))
+      .send({ password: ADMIN_PASSWORD });
+    expect(res.status).toBe(202);
   });
 
   it("solo cuenta los productos de esa categoría", async () => {
@@ -484,7 +508,8 @@ describe("DELETE /api/categories/:id", () => {
     await createProductIn(withProducts._id);
     const res = await request(app)
       .delete(`${BASE}/${empty._id}`)
-      .set(auth(adminToken));
+      .set(auth(adminToken))
+      .send({ password: ADMIN_PASSWORD });
     expect(res.status).toBe(200);
   });
 
@@ -506,7 +531,28 @@ describe("DELETE /api/categories/:id", () => {
     await ProductModel.deleteMany({});
     const res = await request(app)
       .delete(`${BASE}/${category._id}`)
-      .set(auth(adminToken));
+      .set(auth(adminToken))
+      .send({ password: ADMIN_PASSWORD });
     expect(res.status).toBe(200);
+  });
+
+  it("mantenimiento elimina una categoría pendiente solo cuando ya no tiene referencias", async () => {
+    const category = await CategoryModel.create({ name: "Taladro" });
+    const product = await createProductIn(category._id);
+    const queued = await request(app)
+      .delete(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ password: ADMIN_PASSWORD });
+    expect(queued.status).toBe(202);
+
+    await ProductModel.deleteOne({ _id: product._id });
+    await CategoryModel.updateOne(
+      { _id: category._id },
+      { pendingDeletionRequestedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) },
+    );
+
+    const result = await runPendingDeletionMaintenance();
+    expect(result).toMatchObject({ scanned: 1, deleted: 1, retained: 0 });
+    expect(await CategoryModel.findById(category._id)).toBeNull();
   });
 });

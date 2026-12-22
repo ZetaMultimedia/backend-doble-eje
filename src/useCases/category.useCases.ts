@@ -1,5 +1,6 @@
 import { Category } from "../models/category.model.js";
 import { categoriesServices, CategoryChanges } from "../services/category.service.js";
+import { authUseCases } from "./auth.useCases.js";
 
 
 function isDuplicateKeyError(error: unknown) {
@@ -55,16 +56,23 @@ update: async (id: string, changes: CategoryChanges) => {
     }
   },
   
-deleteById: async (id: string) => {
-    const categoryFound = await categoriesServices.getById(id);
+ deleteById: async (id: string, password: string, requesterId: string) => {
+     await authUseCases.verifyCurrentPassword(requesterId, password);
+     const categoryFound = await categoriesServices.getById(id);
     if (!categoryFound) {
     throw new Error("CATEGORY-NOT-FOUND");
     }
-    const productsCount = await categoriesServices.countProducts(id);
-    if (productsCount > 0) {
-    throw new Error("CATEGORY-HAS-PRODUCTS");
-    }
-    await categoriesServices.deleteById(id);
+     const productsCount = await categoriesServices.countProducts(id);
+     if (productsCount > 0) {
+     await categoriesServices.markPendingDeletion(
+       id,
+       requesterId,
+       `Tiene ${productsCount} producto(s) asociado(s)`,
+     );
+     return { deferred: true };
+     }
+     await categoriesServices.deleteById(id);
+     return { deferred: false };
   },
 };
 

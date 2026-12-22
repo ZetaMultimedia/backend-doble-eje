@@ -38,6 +38,18 @@ const categoriesServices = {
   deleteById: async (id: string) => {
     await CategoryModel.findByIdAndDelete(id);
   },
+  markPendingDeletion: async (id: string, requestedBy: string, reason: string) =>
+    CategoryModel.findByIdAndUpdate(
+      id,
+      {
+        isActive: false,
+        pendingDeletion: true,
+        pendingDeletionRequestedAt: new Date(),
+        pendingDeletionRequestedBy: requestedBy,
+        pendingDeletionReason: reason,
+      },
+      { new: true, runValidators: true },
+    ),
 };
 
 export type { CategoryChanges };

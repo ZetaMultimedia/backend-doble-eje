@@ -29,6 +29,9 @@ function handleKnownError(error: unknown, res: Response) {
         "No se puede eliminar una categoría que tiene productos asociados. Desactivala con isActive: false",
       );
       return true;
+    case "INVALID-PASSWORD":
+      sendError(res, 403, "Contraseña incorrecta");
+      return true;
     default:
       return false;
   }
@@ -86,8 +89,18 @@ const categoryControllers = {
   },
   delete: async (req: Request, res: Response) => {
     try {
-      await categoryUseCases.deleteById(req.params.id as string);
-      return sendSuccess(res, 200, "Categoría eliminada correctamente");
+      const result = await categoryUseCases.deleteById(
+        req.params.id as string,
+        req.body.password,
+        req.user!.id,
+      );
+      return sendSuccess(
+        res,
+        result.deferred ? 202 : 200,
+        result.deferred
+          ? "Categoría oculta y pendiente de eliminación por mantenimiento"
+          : "Categoría eliminada correctamente",
+      );
     } catch (error) {
       if (handleKnownError(error, res)) return;
       return handleUnexpectedError(error, res, "Categoría no eliminada");

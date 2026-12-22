@@ -10,6 +10,11 @@ const categoryIdValidator = param("id")
   .isMongoId()
   .withMessage("El id de la categoría no es válido");
 
+const hardDeletePasswordValidator = body("password")
+  .isString()
+  .isLength({ min: 8, max: 72 })
+  .withMessage("La contraseña debe tener entre 8 y 72 caracteres");
+
 const nameValidator = (required: boolean) => {
   const chain = body("name");
   if (!required) chain.optional();
@@ -92,6 +97,7 @@ const updateCategoryValidator = [
 export {
   categoryIdValidator,
   createCategoryValidator,
+  hardDeletePasswordValidator,
   listCategoriesValidator,
   updateCategoryValidator,
 };
