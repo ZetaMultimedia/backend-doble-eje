@@ -11,6 +11,8 @@ interface StoredProduct {
 	currency: string;
 	stock: number;
 	active: boolean;
+	featured: boolean;
+	hidden: boolean;
 	category_id: string;
 	createdBy_id: string;
 	images: { url: string; public_id: string }[];
@@ -42,7 +44,7 @@ vi.mock("../src/services/user.service.js", () => ({
 vi.mock("../src/services/product.service.js", () => ({
 	productServices: {
 		list: async (options: {
-			filter: { active?: boolean; category_id?: string; name?: { $regex: string } };
+			filter: { active?: boolean; hidden?: boolean; category_id?: string; name?: { $regex: string } };
 			skip: number;
 			limit: number;
 		}) => {
@@ -51,10 +53,16 @@ vi.mock("../src/services/product.service.js", () => ({
 			const matches = db.products.filter(
 				(product) =>
 					(filter.active === undefined || product.active === filter.active) &&
+					(filter.hidden === undefined || product.hidden === filter.hidden) &&
 					(!filter.category_id || product.category_id === String(filter.category_id)) &&
 					(!filter.name || new RegExp(filter.name.$regex, "i").test(product.name)),
 			);
-			return { items: matches.slice(skip, skip + limit), total: matches.length };
+			return {
+				items: matches.slice(skip, skip + limit),
+				total: matches.length,
+				featuredTotal: matches.filter((product) => product.featured).length,
+				hiddenTotal: matches.filter((product) => product.hidden).length,
+			};
 		},
 		findById: async (id: string) => db.products.find((product) => product._id === id) ?? null,
 		create: async (product: Omit<StoredProduct, "_id" | "createdAt">) => {
@@ -343,6 +351,25 @@ describe("PATCH /api/products/:id", () => {
 		expect(res.body).toMatchObject({ price: 79990, stock: 0, name: validProduct.name });
 	});
 
+	it("updates featured and hidden flags", async () => {
+		const admin = sessionFor(USER_ROLE.ADMIN);
+		const created = await request(app).post("/api/products").set("Cookie", admin).send(validProduct);
+
+		const res = await request(app)
+			.patch(`/api/products/${created.body._id}`)
+			.set("Cookie", admin)
+			.send({ featured: true, hidden: true });
+
+		expect(res.status).toBe(200);
+		expect(res.body).toMatchObject({ featured: true, hidden: true });
+		expect((await request(app).get("/api/products")).body.total).toBe(0);
+		expect((await request(app).get("/api/products?includeInactive=true").set("Cookie", admin)).body).toMatchObject({
+			total: 1,
+			featuredTotal: 1,
+			hiddenTotal: 1,
+		});
+	});
+
 	it("returns 400 with an empty body, 403 for a client and 404 for a missing product", async () => {
 		const admin = sessionFor(USER_ROLE.ADMIN);
 		const created = await request(app).post("/api/products").set("Cookie", admin).send(validProduct);
@@ -364,6 +391,28 @@ describe("PATCH /api/products/:id", () => {
 			.set("Cookie", admin)
 			.send({ price: 1 });
 		expect(missing.status).toBe(404);
+	});
+});
+
+describe("POST /api/products/:id/duplicate", () => {
+	it("creates an inactive, visible, unfeatured copy", async () => {
+		const admin = sessionFor(USER_ROLE.ADMIN);
+		const created = await request(app)
+			.post("/api/products")
+			.set("Cookie", admin)
+			.send({ ...validProduct, featured: true, hidden: true });
+
+		const res = await request(app)
+			.post(`/api/products/${created.body._id}/duplicate`)
+			.set("Cookie", admin);
+
+		expect(res.status).toBe(201);
+		expect(res.body).toMatchObject({
+			name: `${validProduct.name} (copia)`,
+			active: false,
+			featured: false,
+			hidden: false,
+		});
 	});
 });
 

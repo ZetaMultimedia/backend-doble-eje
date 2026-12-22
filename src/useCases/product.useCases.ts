@@ -37,6 +37,8 @@ interface ProductInput {
 	currency?: CURRENCY;
 	stock: number;
 	active?: boolean;
+	featured?: boolean;
+	hidden?: boolean;
 	category_id: string;
 	// null removes the subcategory.
 	subcategory_id?: string | null;
@@ -65,12 +67,12 @@ export const productUseCases = {
 	// Public catalog: only active products. The admin panel can include the
 	// inactive ones (the controller only allows it for admins).
 	list: async ({ page, limit, category, search, sort, includeInactive, subcategory }: ListQuery) => {
-		const filter: Record<string, unknown> = includeInactive ? {} : { active: true };
+		const filter: Record<string, unknown> = includeInactive ? {} : { active: true, hidden: false };
 		if (category) filter.category_id = category;
 		if (subcategory) filter.subcategory_id = subcategory;
 		if (search) filter.name = { $regex: escapeRegex(search), $options: "i" };
 
-		const { items, total } = await productServices.list({
+		const { items, total, featuredTotal, hiddenTotal } = await productServices.list({
 			filter,
 			sort: SORTS[sort ?? "newest"] ?? SORTS.newest!,
 			skip: (page - 1) * limit,
@@ -82,12 +84,14 @@ export const productUseCases = {
 			limit,
 			total,
 			totalPages: Math.ceil(total / limit),
+			featuredTotal,
+			hiddenTotal,
 		};
 	},
 	getById: async (id: string, includeInactive = false) => {
 		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
 		const product = await productServices.findById(id);
-		if (!product || (!product.active && !includeInactive)) {
+		if (!product || ((!product.active || product.hidden) && !includeInactive)) {
 			throw new Error("PRODUCT-NOT-FOUND");
 		}
 		return product;
@@ -102,6 +106,8 @@ export const productUseCases = {
 			currency: input.currency ?? CURRENCY.ARS,
 			stock: input.stock,
 			active: input.active ?? false,
+			featured: input.featured ?? false,
+			hidden: input.hidden ?? false,
 			category_id: new Types.ObjectId(input.category_id),
 			subcategory_id: input.subcategory_id ? new Types.ObjectId(input.subcategory_id) : null,
 			createdBy_id: new Types.ObjectId(userId),
@@ -136,6 +142,25 @@ export const productUseCases = {
 		const product = await productServices.update(id, changes);
 		if (!product) throw new Error("PRODUCT-NOT-FOUND");
 		return product;
+	},
+	duplicate: async (id: string, userId: string) => {
+		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
+		const source = await productServices.findById(id);
+		if (!source) throw new Error("PRODUCT-NOT-FOUND");
+		return await productServices.create({
+			name: `${source.name} (copia)`,
+			description: source.description,
+			price: source.price,
+			currency: source.currency,
+			stock: source.stock,
+			active: false,
+			featured: false,
+			hidden: false,
+			category_id: new Types.ObjectId(toId(source.category_id) as string),
+			subcategory_id: source.subcategory_id ? new Types.ObjectId(toId(source.subcategory_id) as string) : null,
+			createdBy_id: new Types.ObjectId(userId),
+			images: source.images,
+		});
 	},
 	// Products that can go in the same kit as this one (40 - endpoint/compatibility):
 	// the active kit rules that mention its subcategory give the compatible

@@ -17,6 +17,8 @@ interface Product {
 	currency: CURRENCY;
 	stock: number;
 	active: boolean;
+	featured: boolean;
+	hidden: boolean;
 	category_id: Types.ObjectId;
 	subcategory_id?: Types.ObjectId | null;
 	createdBy_id: Types.ObjectId;
@@ -69,6 +71,8 @@ const productSchema = new Schema<Product>(
 			required: true,
 			default: false,
 		},
+		featured: { type: Boolean, required: true, default: false },
+		hidden: { type: Boolean, required: true, default: false },
 		category_id: {
 			type: Schema.Types.ObjectId,
 			required: true,
