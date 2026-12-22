@@ -96,7 +96,7 @@ beforeAll(async () => {
 	// Tiene su propio archivo: receipts.rateLimit.test.ts.
 	process.env.RECEIPT_WRITE_RATE_LIMIT_MAX = "1000";
 	process.env.RECEIPT_READ_RATE_LIMIT_MAX = "1000";
-	process.env.RECEIPT_MAX_BYTES = "1024";
+	process.env.CLOUDINARY_RECEIPT_MAX_BYTES = "1024";
 	process.env.RECEIPT_VIEWER_EMAILS = "contable@test.com, Otro@Test.com";
 	if (process.env.TEST_MONGO_URI) {
 		process.env.MONGO_URI = process.env.TEST_MONGO_URI;

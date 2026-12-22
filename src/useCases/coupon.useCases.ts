@@ -3,6 +3,8 @@ import { Cupon } from "../models/coupon.model.js";
 import { ProductModel } from "../models/product.model.js";
 import { couponServices } from "../services/coupon.service.js";
 import { CartLine, discountFor, KitLine, priceCart } from "../utils/couponPricing.js";
+import { NOTIFICATION_EVENT } from "../models/notification.model.js";
+import { notificationEventService } from "../services/notificationEvent.service.js";
 
 type CouponInput = Partial<
 	Omit<Cupon, "usedCount" | "createdAt" | "updatedAt" | "productIds" | "categoryIds" | "subcategoryIds" | "userId"> & {
@@ -40,6 +42,23 @@ export interface ValidateInput {
 	kits?: { quantity: number; components: RequestedLine[] }[];
 }
 
+function emitCouponReleased(
+	coupon: Pick<Cupon, "userId" | "name" | "expiration"> & { _id: unknown },
+) {
+	if (!coupon.userId) return;
+	void notificationEventService
+		.emit({
+			userId: String(coupon.userId),
+			event: NOTIFICATION_EVENT.COUPON_RELEASED,
+			data: {
+				couponCode: coupon.name,
+				expiration: coupon.expiration.toISOString(),
+			},
+			dedupeKey: `coupon:${String(coupon._id)}:released`,
+		})
+		.catch((error) => console.error("Error al crear notificación de cupón", error));
+}
+
 export const couponUseCases = {
 	list: async (page: number, limit: number) => {
 		const { items, total } = await couponServices.list(page, limit);
@@ -57,7 +76,7 @@ export const couponUseCases = {
 		const draft = { discountType: "percentage" as const, ...input };
 		assertConsistent(draft);
 		try {
-			return await couponServices.create({
+			const created = await couponServices.create({
 				discountType: draft.discountType,
 				name: draft.name,
 				description: draft.description,
@@ -73,6 +92,8 @@ export const couponUseCases = {
 				subcategoryIds: (draft.subcategoryIds ?? []) as never,
 				userId: (draft.userId ?? null) as never,
 			});
+			if (created.active) emitCouponReleased(created);
+			return created;
 		} catch (error) {
 			return mapMongoError(error);
 		}
@@ -89,6 +110,7 @@ export const couponUseCases = {
 		try {
 			const updated = await couponServices.update(id, input as never);
 			if (!updated) throw new Error("COUPON-NOT-FOUND");
+			if (!current.active && updated.active) emitCouponReleased(updated);
 			return updated;
 		} catch (error) {
 			if (error instanceof Error && error.message === "COUPON-NOT-FOUND") throw error;
