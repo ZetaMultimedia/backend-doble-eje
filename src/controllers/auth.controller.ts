@@ -17,9 +17,11 @@ function errorCode(error: unknown) {
 export const authControllers = {
 	register: async (req: Request, res: Response) => {
 		try {
-			const { user, token, expiresAt } = await authUseCases.register(req.body);
-			setSessionCookie(res, token, expiresAt);
-			return res.status(201).json({ user });
+			const { user } = await authUseCases.register(req.body);
+			return res.status(201).json({
+				user,
+				message: "Cuenta pendiente de activación por un administrador",
+			});
 		} catch (error) {
 			if (errorCode(error) === "EMAIL-IN-USE") {
 				return res.status(409).json({ message: "El email ya está registrado" });

@@ -11,6 +11,7 @@ interface StoredUser {
 	email: string;
 	passwordHash: string;
 	active: boolean;
+	isActive?: boolean;
 	role: string;
 }
 
@@ -70,7 +71,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/auth/register", () => {
-	it("creates an active client, sets an HttpOnly cookie and hides the password", async () => {
+	it("creates a pending client without a session cookie and hides the password", async () => {
 		const res = await request(app).post("/api/auth/register").send(newUser);
 
 		expect(res.status).toBe(201);
@@ -78,15 +79,14 @@ describe("POST /api/auth/register", () => {
 			name: "Ana",
 			email: "ana@example.com",
 			role: USER_ROLE.CLIENT,
-			active: true,
+			active: false,
 		});
 		expect(JSON.stringify(res.body)).not.toContain("passwordHash");
 		expect(store.users[0]?.passwordHash).not.toBe(newUser.password);
 
 		const cookie = sessionCookie(res);
-		expect(cookie).toBeDefined();
-		expect(cookie).toContain("HttpOnly");
-		expect(cookie).toContain("SameSite=Lax");
+		expect(cookie).toBeUndefined();
+		expect(res.body.message).toContain("pendiente de activación");
 	});
 
 	it("returns 409 when the email is already registered", async () => {
@@ -111,9 +111,11 @@ describe("POST /api/auth/register", () => {
 	});
 });
 
-describe("POST /api/auth/login", () => {
+	describe("POST /api/auth/login", () => {
 	beforeEach(async () => {
 		await request(app).post("/api/auth/register").send(newUser);
+		store.users[0]!.active = true;
+		store.users[0]!.isActive = true;
 	});
 
 	it("logs in with valid credentials and sets the session cookie", async () => {
@@ -166,6 +168,11 @@ describe("GET /api/auth/me and POST /api/auth/logout", () => {
 	it("returns the current user with the session cookie and clears it on logout", async () => {
 		const agent = request.agent(app);
 		await agent.post("/api/auth/register").send(newUser);
+		store.users[0]!.active = true;
+		store.users[0]!.isActive = true;
+		await agent
+			.post("/api/auth/login")
+			.send({ email: newUser.email, password: newUser.password });
 
 		const me = await agent.get("/api/auth/me");
 		expect(me.status).toBe(200);
@@ -182,7 +189,13 @@ describe("GET /api/auth/me and POST /api/auth/logout", () => {
 	it("returns 401 when the user was deactivated after logging in", async () => {
 		const agent = request.agent(app);
 		await agent.post("/api/auth/register").send(newUser);
+		store.users[0]!.active = true;
+		store.users[0]!.isActive = true;
+		await agent
+			.post("/api/auth/login")
+			.send({ email: newUser.email, password: newUser.password });
 		store.users[0]!.active = false;
+		store.users[0]!.isActive = false;
 
 		const res = await agent.get("/api/auth/me");
 		expect(res.status).toBe(401);
@@ -200,8 +213,13 @@ describe("role middleware", () => {
 	});
 
 	it("returns 401 without a session, 403 for a client and 200 for an admin", async () => {
-		const register = await request(app).post("/api/auth/register").send(newUser);
-		const cookie = sessionCookie(register)!;
+		await request(app).post("/api/auth/register").send(newUser);
+		store.users[0]!.active = true;
+		store.users[0]!.isActive = true;
+		const login = await request(app)
+			.post("/api/auth/login")
+			.send({ email: newUser.email, password: newUser.password });
+		const cookie = sessionCookie(login)!;
 
 		const anonymous = await request(adminApp).get("/admin-only");
 		expect(anonymous.status).toBe(401);
