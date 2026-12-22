@@ -57,15 +57,14 @@ export const authUseCases = {
 			lastName: input.lastname.trim(),
 			email,
 			passwordHash: await hashPassword(input.password),
-			isActive: true,
+			isActive: false,
 			role: USER_ROLE.CLIENT,
 		});
 		// create() reads the user back from the database; it should always exist.
 		if (!user) throw new Error("USER-NOT-CREATED");
 
 		const publicUser = toPublicUser(user);
-		const session = signAccessToken({ id: publicUser.id, role: publicUser.role });
-		return { user: publicUser, ...session };
+		return { user: publicUser };
 	},
 	login: async (rawEmail: string, password: string) => {
 		const user = await userServices.findByEmail(normalizeEmail(rawEmail));
