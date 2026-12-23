@@ -234,7 +234,7 @@ export const orderUseCases = {
 			history: [{ to: ORDER_STATUS.PENDING, by: new Types.ObjectId(adminId), at: new Date() }],
 		});
 	},
-		updateStatus: async (
+	updateStatus: async (
 			id: string,
 			status: ORDER_STATUS,
 			adminId: string,
@@ -311,6 +311,39 @@ export const orderUseCases = {
 				})
 				.catch((error) => console.error("Error al crear notificación de entrega programada", error));
 		}
+		return updated;
+	},
+	updateDelivery: async (
+		id: string,
+		deliveryInput: {
+			delivery_address?: string;
+			delivery_zone_id?: string | null;
+			delivery_zone_name?: string;
+			scheduled_delivery_date?: Date;
+			scheduled_delivery_day?: number;
+		},
+	) => {
+		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
+		const deliveryZoneId = deliveryInput.delivery_zone_id
+			? new Types.ObjectId(deliveryInput.delivery_zone_id)
+			: undefined;
+		let deliveryZoneName = deliveryInput.delivery_zone_name;
+		if (deliveryZoneId && !deliveryZoneName) {
+			const zone = await ZoneModel.findById(deliveryZoneId).select("name");
+			deliveryZoneName = zone?.name;
+		}
+		const updated = await orderServices.updateDelivery(id, {
+			...(deliveryInput.delivery_address !== undefined && { delivery_address: deliveryInput.delivery_address }),
+			...(deliveryZoneId && { delivery_zone_id: deliveryZoneId }),
+			...(deliveryZoneName && { delivery_zone_name: deliveryZoneName }),
+			...(deliveryInput.scheduled_delivery_date !== undefined && {
+				scheduled_delivery_date: deliveryInput.scheduled_delivery_date,
+			}),
+			...(deliveryInput.scheduled_delivery_day !== undefined && {
+				scheduled_delivery_day: deliveryInput.scheduled_delivery_day,
+			}),
+		});
+		if (!updated) throw new Error("ORDER-NOT-FOUND");
 		return updated;
 	},
 	// 52 - endpoint/payment: an admin reviews the payment of a pending order.

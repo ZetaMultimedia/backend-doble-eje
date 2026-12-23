@@ -55,6 +55,14 @@ export const orderServices = {
 			{ returnDocument: "after" },
 		);
 	},
+	updateDelivery: async (
+		id: string,
+		delivery: Partial<Pick<Order, "delivery_address" | "delivery_zone_id" | "delivery_zone_name" | "scheduled_delivery_date" | "scheduled_delivery_day">>,
+	) =>
+		OrderModel.findByIdAndUpdate(id, delivery, {
+			returnDocument: "after",
+			runValidators: true,
+		}),
 	// Same idea for the payment review: the previous payment status is part of
 	// the filter, so approving or rejecting twice can only happen once.
 	changePaymentStatus: async (

@@ -6,14 +6,15 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
+    "start": "node dist/main.js",
     "lint": "eslint src --ext .ts",
     "format": "prettier --write \"src/**/*.ts\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "demo:seed": "tsx src/scripts/demoData.ts seed",
     "demo:summary": "tsx src/scripts/demoData.ts summary",
-    "demo:reset": "tsx src/scripts/demoData.ts reset"
+    "demo:reset": "tsx src/scripts/demoData.ts reset",
+    "catalog:update": "tsx src/scripts/updateCatalogFromSeed.ts"
   },
   "keywords": [],
   "author": "",

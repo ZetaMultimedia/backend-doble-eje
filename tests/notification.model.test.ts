@@ -28,7 +28,7 @@ describe("notification models", () => {
 		expect(Object.values(user.notificationPreferences.events).every(Boolean)).toBe(true);
 	});
 
-	it("defaults a notification to queued state and validates its contract", () => {
+	it("defaults a notification to queued state and validates its contract", async () => {
 		const notification = new NotificationModel({
 			userId: new Types.ObjectId(),
 			event: NOTIFICATION_EVENT.VISIT_CONFIRMED,
@@ -38,10 +38,10 @@ describe("notification models", () => {
 		});
 
 		expect(notification.state).toBe(NOTIFICATION_STATE.QUEUED);
-		expect(notification.validateSync()).toBeUndefined();
+		await expect(notification.validate()).resolves.toBeUndefined();
 	});
 
-	it("rejects invalid events and notifications without channels", () => {
+	it("rejects invalid events and notifications without channels", async () => {
 		const invalidEvent = new NotificationModel({
 			userId: new Types.ObjectId(),
 			event: "UNKNOWN",
@@ -49,7 +49,7 @@ describe("notification models", () => {
 			body: "Contenido",
 			channels: [NOTIFICATION_CHANNEL.IN_APP],
 		});
-		expect(invalidEvent.validateSync()).toBeDefined();
+		await expect(invalidEvent.validate()).rejects.toBeDefined();
 
 		const noChannels = new NotificationModel({
 			userId: new Types.ObjectId(),
@@ -58,6 +58,6 @@ describe("notification models", () => {
 			body: "Revisá tu pago.",
 			channels: [],
 		});
-		expect(noChannels.validateSync()).toBeDefined();
+		await expect(noChannels.validate()).rejects.toBeDefined();
 	});
 });

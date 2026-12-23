@@ -51,7 +51,7 @@ export const orderControllers = {
 			sendError(res, error);
 		}
 	},
-		updateStatus: async (req: Request, res: Response) => {
+	updateStatus: async (req: Request, res: Response) => {
 		try {
 			const order = await orderUseCases.updateStatus(
 				req.params.id as string,
@@ -59,6 +59,14 @@ export const orderControllers = {
 				req.user!.id,
 					req.body,
 			);
+			res.status(200).json(order);
+		} catch (error) {
+			sendError(res, error);
+		}
+	},
+	updateDelivery: async (req: Request, res: Response) => {
+		try {
+			const order = await orderUseCases.updateDelivery(req.params.id as string, req.body ?? {});
 			res.status(200).json(order);
 		} catch (error) {
 			sendError(res, error);
