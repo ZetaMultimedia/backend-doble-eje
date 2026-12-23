@@ -2,7 +2,7 @@ import multer from "multer";
 import { NextFunction, Request, Response, Router } from "express";
 import { inquiryAttachmentUploadConfig } from "../config/cloudinary.js";
 import { inquiryControllers } from "../controllers/inquiry.controller.js";
-import { ADMIN_ROLES, optionalAuth, requireAuth, requireRoles } from "../middleware/auth.middleware.js";
+import { ADMIN_ROLES, OPERATIONAL_ROLES, optionalAuth, requireAuth, requireRoles } from "../middleware/auth.middleware.js";
 import { createContactRateLimiter } from "../middleware/security.js";
 import { handleValidation } from "../validators/auth.validator.js";
 import {
@@ -45,7 +45,7 @@ contactRouter.post(
 );
 
 // Admin and Master Admin: Panel/Consultas.
-contactRouter.get("/", adminOnly, listInquiriesQuery, handleValidation, inquiryControllers.list);
+contactRouter.get("/", requireAuth, requireRoles(...OPERATIONAL_ROLES), listInquiriesQuery, handleValidation, inquiryControllers.list);
 contactRouter.get(
 	"/:id/attachments/:attachmentIndex",
 	requireAuth,
@@ -53,7 +53,7 @@ contactRouter.get(
 	handleValidation,
 	inquiryControllers.getAttachment,
 );
-contactRouter.get("/:id", adminOnly, inquiryIdParam, handleValidation, inquiryControllers.getById);
+contactRouter.get("/:id", requireAuth, requireRoles(...OPERATIONAL_ROLES), inquiryIdParam, handleValidation, inquiryControllers.getById);
 contactRouter.patch(
 	"/:id",
 	adminOnly,
