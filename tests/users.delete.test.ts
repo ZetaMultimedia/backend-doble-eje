@@ -81,7 +81,7 @@ describe("DELETE /api/users/:id", () => {
 		expect(userFindByIdAndUpdateMock).toHaveBeenCalledWith(
 			targetId,
 			{ isActive: false },
-			{ new: true, runValidators: true },
+			{ returnDocument: "after", runValidators: true },
 		);
 	});
 
