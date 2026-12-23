@@ -12,6 +12,7 @@ export const deliveryLocationControllers = {
 			postalCode: req.body.postalCode,
 			city: req.body.city,
 			province: req.body.province,
+			availableForShipping: req.body.availableForShipping,
 			reference: req.body.reference,
 			longitude: req.body.longitude,
 			latitude: req.body.latitude,
@@ -20,6 +21,7 @@ export const deliveryLocationControllers = {
 			postalCode?: string;
 			city?: string;
 			province?: string;
+			availableForShipping?: boolean;
 			reference?: string;
 			longitude: number;
 			latitude: number;
