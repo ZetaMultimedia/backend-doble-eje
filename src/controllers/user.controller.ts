@@ -18,6 +18,15 @@ export const userControllers = {
 		}
 	},
 
+	resetPassword: async (req: Request, res: Response, next: NextFunction) => {
+		try {
+			await userUseCases.forcePasswordChange(req.params.id as string, req.user!.id);
+			return res.status(200).json({ message: "El usuario deberá crear una nueva contraseña al iniciar sesión." });
+		} catch (error) {
+			return next(error);
+		}
+	},
+
 	getById: async (req: Request, res: Response, next: NextFunction) => {
 		try {
 			const user = await userUseCases.getById(req.params.id as string);
