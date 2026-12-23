@@ -12,6 +12,7 @@ import { CURRENCY } from "../models/product.model.js";
 import { ZoneModel } from "../models/zone.model.js";
 import { NOTIFICATION_EVENT } from "../models/notification.model.js";
 import { notificationEventService } from "../services/notificationEvent.service.js";
+import { publicPaymentConfig } from "../config/payment.config.js";
 
 type ManualData = Partial<Pick<Order,
 	"source" | "customer_name" | "history" | "payment_method" |
@@ -205,6 +206,9 @@ export const orderUseCases = {
 					data: {
 						orderId: String(created._id),
 						paymentMethod: created.payment_method,
+						amount: created.total,
+						currency: created.currency,
+						...publicPaymentConfig,
 					},
 					dedupeKey: `order:${String(created._id)}:payment-pending`,
 				})

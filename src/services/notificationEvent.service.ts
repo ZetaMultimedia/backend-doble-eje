@@ -59,6 +59,22 @@ const EVENT_COPY: Record<NOTIFICATION_EVENT, { title: string; body: string }> = 
 	},
 };
 
+function bodyFor(event: NOTIFICATION_EVENT, data: Record<string, unknown>) {
+	if (event !== NOTIFICATION_EVENT.PAYMENT_PENDING || data.paymentMethod !== "DIRECT_WIRE") {
+		return EVENT_COPY[event].body;
+	}
+	const details = [
+		typeof data.amount === "number" ? `Monto: ${data.amount} ${String(data.currency ?? "")}`.trim() : null,
+		data.alias ? `Alias: ${String(data.alias)}` : null,
+		data.cbu ? `CBU: ${String(data.cbu)}` : null,
+		data.bank ? `Banco: ${String(data.bank)}` : null,
+		data.holder ? `Titular: ${String(data.holder)}` : null,
+	].filter(Boolean);
+	return details.length > 0
+		? `Tu pedido tiene un pago pendiente. Realizá la transferencia y enviá el comprobante. ${details.join(" · ")}`
+		: "Tu pedido tiene un pago pendiente. Consultá las instrucciones de transferencia y enviá el comprobante.";
+}
+
 function enabledChannels(preferences: {
 	channels: { inApp: boolean; email: boolean; push: boolean; whatsapp: boolean };
 }) {
@@ -88,7 +104,7 @@ export const notificationEventService = {
 			userId: new Types.ObjectId(payload.userId),
 			event: payload.event,
 			title: copy.title,
-			body: copy.body,
+			body: bodyFor(payload.event, data),
 			data,
 			channels,
 			scheduledAt: payload.scheduledAt,
