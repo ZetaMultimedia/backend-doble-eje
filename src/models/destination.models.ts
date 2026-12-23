@@ -5,6 +5,9 @@ export interface IDeliveryLocation extends Document {
 	user: Schema.Types.ObjectId;
 	order?: Schema.Types.ObjectId;
 	address?: string;
+	postalCode?: string;
+	city?: string;
+	province?: string;
 	reference?: string;
 	location: {
 		type: string;
@@ -51,6 +54,9 @@ const deliveryLocationSchema = new Schema<IDeliveryLocation>(
 			trim: true,
 			maxlength: 500,
 		},
+		postalCode: { type: String, trim: true, maxlength: 20 },
+		city: { type: String, trim: true, maxlength: 100 },
+		province: { type: String, trim: true, maxlength: 100 },
 		reference: { type: String, trim: true, maxlength: 300 },
 		location: {
 			type: pointSchema,

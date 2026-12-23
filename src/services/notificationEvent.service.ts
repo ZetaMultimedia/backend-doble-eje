@@ -29,6 +29,14 @@ const EVENT_COPY: Record<NOTIFICATION_EVENT, { title: string; body: string }> = 
 		title: "Pago pendiente",
 		body: "Tu pedido tiene un pago pendiente de confirmación.",
 	},
+	[NOTIFICATION_EVENT.PAYMENT_APPROVED]: {
+		title: "Pago aprobado",
+		body: "El pago de tu pedido fue aprobado.",
+	},
+	[NOTIFICATION_EVENT.PAYMENT_REJECTED]: {
+		title: "Pago rechazado",
+		body: "El pago de tu pedido fue rechazado. Revisá el motivo en el detalle.",
+	},
 	[NOTIFICATION_EVENT.ORDER_UNSCHEDULED]: {
 		title: "Pedido sin programar",
 		body: "Tu pedido todavía necesita una fecha de entrega.",

@@ -95,7 +95,7 @@ const profileUpdateValidator = [
 	body("password").optional().isString().isLength({ min: 8, max: 72 }),
 	body("passwordHash").not().exists().withMessage("passwordHash no puede ser modificado"),
 	body().custom((value) => {
-		const allowed = ["firstName", "lastName", "email", "password"];
+		const allowed = ["firstName", "lastName", "username", "email", "password"];
 		return value && Object.keys(value).every((key) => allowed.includes(key)) &&
 			allowed.some((key) => value[key] !== undefined);
 	}).withMessage("Debe enviar al menos un campo válido para actualizar"),

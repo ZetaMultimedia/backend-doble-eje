@@ -15,6 +15,7 @@ interface User {
 	email: string;
 	username?: string;
 	passwordHash: string;
+	mustChangePassword: boolean;
 	role: USER_ROLE;
 	isActive: boolean;
 	pendingDeletion: boolean;
@@ -76,6 +77,7 @@ const userSchema = new Schema<User>(
 			required: true,
 			default: true,
 		},
+		mustChangePassword: { type: Boolean, required: true, default: false },
 		username: {
 			type: String,
 			trim: true,

@@ -29,6 +29,12 @@ userRouter.patch(
 	validateRequest,
 	userControllers.update,
 );
+userRouter.post(
+	"/:id/password-reset",
+	userIdParamValidation,
+	validateRequest,
+	userControllers.resetPassword,
+);
 userRouter.delete(
 	"/:id",
 	userIdParamValidation,

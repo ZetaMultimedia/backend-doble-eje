@@ -25,6 +25,7 @@ export interface UpdateUserData {
 	email?: string;
 	username?: string;
 	passwordHash?: string;
+	mustChangePassword?: boolean;
 	role?: USER_ROLE;
 	isActive?: boolean;
 	notificationPreferences?: NotificationPreferences;

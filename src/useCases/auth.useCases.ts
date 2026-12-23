@@ -28,6 +28,7 @@ interface UserLike {
 	active?: boolean;
 	pendingDeletion?: boolean;
 	pendingDeletionRequestedAt?: Date | null;
+	mustChangePassword?: boolean;
 }
 
 // Never send passwordHash (or any other internal field) to the client.
@@ -42,6 +43,7 @@ function toPublicUser(user: UserLike) {
 		active: user.isActive ?? user.active ?? false,
 		deletionRequested: user.pendingDeletion ?? false,
 		deletionRequestedAt: user.pendingDeletionRequestedAt ?? null,
+		mustChangePassword: user.mustChangePassword ?? false,
 	};
 }
 
@@ -167,6 +169,7 @@ export const authUseCases = {
 			email?: string;
 			username?: string;
 			passwordHash?: string;
+			mustChangePassword?: boolean;
 		} = {};
 		if (changes.firstName !== undefined) data.firstName = changes.firstName.trim();
 		if (changes.lastName !== undefined) data.lastName = changes.lastName.trim();
@@ -178,11 +181,16 @@ export const authUseCases = {
 		}
 		if (changes.email !== undefined) {
 			const email = normalizeEmail(changes.email);
-			const existing = await userServices.findByEmail(email);
-			if (existing && String(existing._id) !== id) throw new Error("EMAIL-IN-USE");
+			if (email !== normalizeEmail(current.email)) {
+				const existing = await userServices.findByEmail(email);
+				if (existing && String(existing._id) !== id) throw new Error("EMAIL-IN-USE");
+			}
 			data.email = email;
 		}
-		if (changes.password !== undefined) data.passwordHash = await hashPassword(changes.password);
+		if (changes.password !== undefined) {
+			data.passwordHash = await hashPassword(changes.password);
+			data.mustChangePassword = false;
+		}
 		const updated = await userServices.updateById(id, data);
 		if (!updated) throw new Error("USER-NOT-FOUND");
 		return toPublicUser(updated);

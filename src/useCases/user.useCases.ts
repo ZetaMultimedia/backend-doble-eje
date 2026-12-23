@@ -109,6 +109,17 @@ export const userUseCases = {
 		};
 	},
 
+	forcePasswordChange: async (id: string, requesterId: string) => {
+		assertValidId(id);
+		if (id === requesterId) throw new Error("CANNOT-RESET-SELF");
+		const user = await userServices.findById(id);
+		if (!user) throw new Error("USER-NOT-FOUND");
+		if (user.role === USER_ROLE.MASTER_ADMIN) throw new Error("CANNOT-RESET-MASTER-ADMIN");
+		const updated = await userServices.updateById(id, { mustChangePassword: true });
+		if (!updated) throw new Error("USER-NOT-FOUND");
+		return updated;
+	},
+
 	getById: async (id: string) => {
 		assertValidId(id);
 		const user = await userServices.findById(id);
