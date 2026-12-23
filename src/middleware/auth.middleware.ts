@@ -5,6 +5,7 @@ import { userServices } from "../services/user.service.js";
 import { verifyAccessToken } from "../utils/token.js";
 
 const ADMIN_ROLES = [USER_ROLE.ADMIN, USER_ROLE.MASTER_ADMIN];
+const OPERATIONAL_ROLES = [...ADMIN_ROLES, USER_ROLE.DRIVER, USER_ROLE.CONTRACTOR];
 
 // The session lives in an HttpOnly cookie. The Bearer header is only a
 // fallback for tools like Postman and for automated tests.
@@ -98,4 +99,4 @@ function requireRoles(...allowedRoles: USER_ROLE[]) {
 	};
 }
 
-export { ADMIN_ROLES, optionalAuth, requireAuth, requireRoles };
+export { ADMIN_ROLES, OPERATIONAL_ROLES, optionalAuth, requireAuth, requireRoles };
