@@ -7,7 +7,7 @@ const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 100;
 const SALT_ROUNDS = 10;
-const ASSIGNABLE_ROLES = [USER_ROLE.ADMIN, USER_ROLE.CLIENT] as const;
+const ASSIGNABLE_ROLES = [USER_ROLE.ADMIN, USER_ROLE.CLIENT, USER_ROLE.DRIVER, USER_ROLE.CONTRACTOR] as const;
 
 function assertAssignableRole(role: USER_ROLE | undefined) {
 	if (role === undefined) return;
@@ -73,11 +73,21 @@ export interface UpdateUserInput {
 }
 
 export const userUseCases = {
-	list: async (query: { page?: unknown; limit?: unknown }) => {
+	list: async (query: { page?: unknown; limit?: unknown; search?: unknown; role?: unknown; active?: unknown }) => {
 		const page = parsePositiveInt(query.page, DEFAULT_PAGE, "page");
 		const limit = parsePositiveInt(query.limit, DEFAULT_LIMIT, "limit");
 
-		const { users, total } = await userServices.list(page, limit);
+		const active =
+			query.active === true || query.active === "true"
+				? true
+				: query.active === false || query.active === "false"
+					? false
+					: undefined;
+		const { users, total } = await userServices.list(page, limit, {
+			search: typeof query.search === "string" ? query.search : undefined,
+			role: typeof query.role === "string" ? query.role as USER_ROLE : undefined,
+			active,
+		});
 		const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
 
 		return {

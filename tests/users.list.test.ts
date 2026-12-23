@@ -120,16 +120,16 @@ describe("GET /api/users", () => {
 		expect(JSON.stringify(res.body)).not.toContain("passwordHash");
 	});
 
-	it("devuelve 403 cuando el rol es admin", async () => {
+	it("permite consultar usuarios cuando el rol es admin", async () => {
 		mockAuth(makeAuthUser({ role: USER_ROLE.ADMIN, email: "admin@test.com" }));
+		mockUsersList([], 0);
 
 		const res = await request(app)
 			.get("/api/users")
 			.set("Authorization", "Bearer valid-token");
 
-		expect(res.status).toBe(403);
-		expect(res.body.message).toMatch(/permiso/i);
-		expect(userFindMock).not.toHaveBeenCalled();
+		expect(res.status).toBe(200);
+		expect(res.body.pagination.total).toBe(0);
 	});
 
 	it("devuelve 403 cuando el rol es cliente", async () => {
@@ -168,6 +168,28 @@ describe("GET /api/users", () => {
 		});
 		expect(chain.skipMock).toHaveBeenCalledWith(10);
 		expect(chain.limitMock).toHaveBeenCalledWith(10);
+	});
+
+	it("aplica búsqueda, rol y estado antes de paginar", async () => {
+		mockAuth(makeAuthUser());
+		const chain = mockUsersList([], 1);
+
+		const res = await request(app)
+			.get("/api/users?page=1&limit=10&search=ana%40test.com&role=CLIENT&active=false")
+			.set("Authorization", "Bearer valid-token");
+
+		expect(res.status).toBe(200);
+		expect(userFindMock).toHaveBeenCalledWith({
+			$or: [
+				{ firstName: { $regex: "ana@test\\.com", $options: "i" } },
+				{ lastName: { $regex: "ana@test\\.com", $options: "i" } },
+				{ email: { $regex: "ana@test\\.com", $options: "i" } },
+			],
+			role: USER_ROLE.CLIENT,
+			isActive: false,
+		});
+		expect(userCountMock).toHaveBeenCalledWith(expect.objectContaining({ role: USER_ROLE.CLIENT, isActive: false }));
+		expect(chain.skipMock).toHaveBeenCalledWith(0);
 	});
 
 	it("rechaza parámetros incorrectos (page no numérico)", async () => {

@@ -188,14 +188,30 @@ describe("DELETE /api/users/:id", () => {
 		expect(res.status).toBe(400);
 	});
 
-	it("devuelve 403 para admin", async () => {
+	it("permite desactivar usuarios como admin", async () => {
 		mockAuth();
 		mockAuthLookup(USER_ROLE.ADMIN);
+		userFindByIdMock.mockReturnValueOnce({
+			select: vi.fn().mockResolvedValue({
+				_id: targetId,
+				email: "target@test.com",
+				role: USER_ROLE.CLIENT,
+				isActive: true,
+			}),
+		});
+		userFindByIdAndUpdateMock.mockReturnValue({
+			select: vi.fn().mockResolvedValue({
+				_id: targetId,
+				email: "target@test.com",
+				role: USER_ROLE.CLIENT,
+				isActive: false,
+			}),
+		});
 
 		const res = await request(app)
 			.delete(`/api/users/${targetId}`)
 			.set("Authorization", "Bearer valid-token");
-		expect(res.status).toBe(403);
+		expect(res.status).toBe(200);
 	});
 
 	it("devuelve 403 para cliente", async () => {

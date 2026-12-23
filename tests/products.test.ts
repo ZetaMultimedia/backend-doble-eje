@@ -44,9 +44,15 @@ vi.mock("../src/services/user.service.js", () => ({
 }));
 
 vi.mock("../src/services/product.service.js", () => ({
-	productServices: {
-		list: async (options: {
-			filter: { active?: boolean; hidden?: boolean; category_id?: string; name?: { $regex: string } };
+		productServices: {
+			list: async (options: {
+			filter: {
+				active?: boolean;
+				hidden?: boolean;
+				$or?: { hidden: boolean | { $exists: boolean } }[];
+				category_id?: string;
+				name?: { $regex: string };
+			};
 			skip: number;
 			limit: number;
 		}) => {
@@ -56,6 +62,12 @@ vi.mock("../src/services/product.service.js", () => ({
 				(product) =>
 					(filter.active === undefined || product.active === filter.active) &&
 					(filter.hidden === undefined || product.hidden === filter.hidden) &&
+					(!filter.$or ||
+						filter.$or.some((condition) =>
+							condition.hidden === false
+								? product.hidden === false
+								: condition.hidden.$exists === false && product.hidden === undefined,
+						)) &&
 					(!filter.category_id || product.category_id === String(filter.category_id)) &&
 					(!filter.name || new RegExp(filter.name.$regex, "i").test(product.name)),
 			);
@@ -234,6 +246,16 @@ describe("GET /api/products", () => {
 		expect(res.body.items.map((product: { name: string }) => product.name)).not.toContain(
 			"Sierra oculta",
 		);
+	});
+
+	it("keeps legacy active products visible when hidden was not stored", async () => {
+		const legacyProduct = db.products[0] as StoredProduct & { hidden?: boolean };
+		delete legacyProduct.hidden;
+
+		const res = await request(app).get("/api/products");
+
+		expect(res.status).toBe(200);
+		expect(res.body.items.map((product: { name: string }) => product.name)).toContain("Amoladora 115mm");
 	});
 
 	it("filters by category and by search text", async () => {

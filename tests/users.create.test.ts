@@ -137,13 +137,34 @@ describe("POST /api/users", () => {
 		expect(res.status).toBe(400);
 	});
 
-	it("devuelve 403 para admin", async () => {
+	it("permite crear usuarios como admin", async () => {
 		mockAuth(USER_ROLE.ADMIN);
+		userFindOneMock.mockResolvedValue(null);
+		userCreateMock.mockResolvedValue({ _id: newId });
+		userFindByIdMock
+			.mockReturnValueOnce({
+				select: vi.fn().mockResolvedValue({
+					_id: masterId,
+					email: "admin@dobleeje.com",
+					role: USER_ROLE.ADMIN,
+					isActive: true,
+				}),
+			})
+			.mockReturnValueOnce({
+			select: vi.fn().mockResolvedValue({
+				_id: newId,
+				firstName: "Ana",
+				lastName: "Perez",
+				email: "ana@test.com",
+				role: USER_ROLE.CLIENT,
+				isActive: true,
+			}),
+			});
 		const res = await request(app)
 			.post("/api/users")
 			.set("Authorization", "Bearer valid-token")
 			.send(validBody);
-		expect(res.status).toBe(403);
+		expect(res.status).toBe(201);
 	});
 
 	it("devuelve 403 para cliente", async () => {

@@ -73,7 +73,12 @@ export const productUseCases = {
 			? { active: false }
 			: includeInactive
 				? {}
-				: { active: true, hidden: false };
+				: {
+						active: true,
+						// Older products may predate the `hidden` field. Treat a
+						// missing value as visible, matching the schema default.
+						$or: [{ hidden: false }, { hidden: { $exists: false } }],
+					};
 		if (category) filter.category_id = category;
 		if (subcategory) filter.subcategory_id = subcategory;
 		if (search) filter.name = { $regex: escapeRegex(search), $options: "i" };
