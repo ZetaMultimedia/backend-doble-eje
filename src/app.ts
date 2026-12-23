@@ -18,6 +18,7 @@ import { metricsRouter } from "./routes/metrics.router.js";
 import { receiptRouter } from "./routes/receipt.router.js";
 import { notificationRouter } from "./routes/notification.router.js";
 import { featureAccessRouter } from "./routes/featureAccess.router.js";
+import { maintenanceRouter } from "./routes/maintenance.router.js";
 
 const app = express();
 const localFrontendUrl = "http://localhost:5173";
@@ -76,6 +77,7 @@ app.use("/api/kits", kitRouter);
 app.use("/api/metrics", metricsRouter);
 app.use("/api/notifications", notificationRouter);
 app.use("/api/features", featureAccessRouter);
+app.use("/api/maintenance", maintenanceRouter);
 app.use((_req: Request, res: Response) => {
 	res.status(404).json({ message: "Ruta no encontrada" });
 });
