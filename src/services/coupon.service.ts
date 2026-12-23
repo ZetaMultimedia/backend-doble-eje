@@ -26,7 +26,7 @@ export const couponServices = {
 	findByCode: async (code: string) => CouponModel.findOne({ name: code.trim().toUpperCase() }),
 	create: async (coupon: NewCoupon) => CouponModel.create(coupon),
 	update: async (id: string, changes: Partial<NewCoupon>) =>
-		CouponModel.findByIdAndUpdate(id, changes, { new: true, runValidators: true }),
+		CouponModel.findByIdAndUpdate(id, changes, { returnDocument: "after", runValidators: true }),
 	delete: async (id: string) => CouponModel.findByIdAndDelete(id),
 	countOrders: async (code: string) => OrderModel.countDocuments({ coupon: code }),
 	markPendingDeletion: async (id: string, requestedBy: string, reason: string) =>
@@ -39,7 +39,7 @@ export const couponServices = {
 				pendingDeletionRequestedBy: requestedBy,
 				pendingDeletionReason: reason,
 			},
-			{ new: true, runValidators: true },
+			{ returnDocument: "after", runValidators: true },
 		),
 	// Suma un uso solo si todavía queda cupo: una única operación atómica,
 	// así dos compras simultáneas no superan el límite de usos.
@@ -49,14 +49,14 @@ export const couponServices = {
 			active: true,
 			$or: [{ uses: false }, { $expr: { $lt: ["$usedCount", "$uses"] } }],
 		};
-		return CouponModel.findOneAndUpdate(filter, { $inc: { usedCount: 1 } }, { new: true });
+		return CouponModel.findOneAndUpdate(filter, { $inc: { usedCount: 1 } }, { returnDocument: "after" });
 	},
 	// Devuelve un uso (pedido cancelado o que no se pudo crear). Nunca baja de 0.
 	release: async (code: string) =>
 		CouponModel.findOneAndUpdate(
 			{ name: code.trim().toUpperCase(), usedCount: { $gt: 0 } },
 			{ $inc: { usedCount: -1 } },
-			{ new: true },
+			{ returnDocument: "after" },
 		),
 	// Pedidos que usaron el cupón, agrupados por método de pago y estado.
 	// Efectivo = CASH, transferencia directa = DIRECT_WIRE.

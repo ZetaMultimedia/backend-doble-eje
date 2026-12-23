@@ -38,7 +38,7 @@ export const inquiryServices = {
 		if (Object.keys($set).length > 0) update.$set = $set;
 
 		return await InquiryModel.findByIdAndUpdate(id, update, {
-			new: true,
+			returnDocument: "after",
 			runValidators: true,
 		});
 	},

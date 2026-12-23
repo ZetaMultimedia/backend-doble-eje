@@ -41,7 +41,7 @@ describe("notification dispatcher", () => {
 				channels: { $ne: "EMAIL" },
 			},
 			{ $set: { state: NOTIFICATION_STATE.PROCESSING } },
-			{ new: true, sort: { scheduledAt: 1, createdAt: 1 } },
+			{ returnDocument: "after", sort: { scheduledAt: 1, createdAt: 1 } },
 		);
 		expect(mocks.updateOne).toHaveBeenCalledTimes(2);
 	});

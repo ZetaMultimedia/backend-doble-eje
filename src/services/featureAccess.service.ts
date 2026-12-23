@@ -169,7 +169,7 @@ export const featureAccessServices = {
 		const record = await FeatureAccessModel.findOneAndUpdate(
 			{ featureKey },
 			{ $set: { availability: changes.availability, permissions } },
-			{ new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+			{ returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true },
 		);
 		return fromRecord(featureKey, record);
 	},

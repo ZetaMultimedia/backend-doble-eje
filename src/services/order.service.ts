@@ -52,7 +52,7 @@ export const orderServices = {
 		return await OrderModel.findOneAndUpdate(
 			{ _id: id, status: from, payment_status: paymentStatusFilter(paymentFrom) },
 			update,
-			{ new: true },
+			{ returnDocument: "after" },
 		);
 	},
 	// Same idea for the payment review: the previous payment status is part of
@@ -82,7 +82,7 @@ export const orderServices = {
 		return await OrderModel.findOneAndUpdate(
 			{ _id: new Types.ObjectId(id), status: ORDER_STATUS.PENDING, payment_status: paymentStatusFilter(from) },
 			update,
-			{ new: true },
+			{ returnDocument: "after" },
 		);
 	},
 };

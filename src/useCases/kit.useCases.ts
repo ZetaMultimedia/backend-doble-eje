@@ -130,7 +130,7 @@ export const kitUseCases = {
 		if (input.name !== undefined) changes.name = input.name;
 		if (input.active !== undefined) changes.active = input.active;
 		if (input.compatibility !== undefined) changes.compatibility = await normalizeRule(input.compatibility);
-		const kit = await KitModel.findByIdAndUpdate(id, changes, { new: true, runValidators: true }).populate(
+		const kit = await KitModel.findByIdAndUpdate(id, changes, { returnDocument: "after", runValidators: true }).populate(
 			POPULATE,
 		);
 		if (!kit) throw new Error("KIT-NOT-FOUND");
@@ -140,7 +140,7 @@ export const kitUseCases = {
 	// Soft delete: orders keep a snapshot that points to the kit.
 	deactivate: async (id: string) => {
 		if (!isValidObjectId(id)) throw new Error("KIT-NOT-FOUND");
-		const kit = await KitModel.findByIdAndUpdate(id, { active: false }, { new: true });
+		const kit = await KitModel.findByIdAndUpdate(id, { active: false }, { returnDocument: "after" });
 		if (!kit) throw new Error("KIT-NOT-FOUND");
 		return kit;
 	},

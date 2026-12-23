@@ -23,7 +23,7 @@ export const zoneServices = {
 		return await ZoneModel.create(zone);
 	},
 	update: async (id: string, changes: Partial<NewZone>) => {
-		return await ZoneModel.findByIdAndUpdate(id, changes, { new: true, runValidators: true });
+		return await ZoneModel.findByIdAndUpdate(id, changes, { returnDocument: "after", runValidators: true });
 	},
 	delete: async (id: string) => {
 		return await ZoneModel.findByIdAndDelete(id);
@@ -39,7 +39,7 @@ export const zoneServices = {
 				pendingDeletionRequestedBy: requestedBy,
 				pendingDeletionReason: reason,
 			},
-			{ new: true, runValidators: true },
+			{ returnDocument: "after", runValidators: true },
 		),
 	// Active zones that contain the point, smallest first (most specific).
 	findContaining: async (lng: number, lat: number) => {

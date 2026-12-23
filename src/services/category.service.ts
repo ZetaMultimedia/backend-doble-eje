@@ -48,7 +48,7 @@ const categoriesServices = {
         pendingDeletionRequestedBy: requestedBy,
         pendingDeletionReason: reason,
       },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ),
 };
 

@@ -22,7 +22,7 @@ const notificationServices = {
 		NotificationModel.findOneAndUpdate(
 			{ _id: notificationId, userId },
 			{ $set: { readAt: new Date() } },
-			{ new: true, runValidators: true },
+			{ returnDocument: "after", runValidators: true },
 		),
 
 	markAllRead: async (userId: string) =>

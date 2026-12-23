@@ -102,7 +102,7 @@ export const userServices = {
 
 	updateById: async (id: string, data: UpdateUserData) => {
 		return await UserModel.findByIdAndUpdate(id, data, {
-			new: true,
+			returnDocument: "after",
 			runValidators: true,
 		}).select(SAFE_USER_SELECT);
 	},
@@ -112,7 +112,7 @@ export const userServices = {
 		return UserModel.findByIdAndUpdate(
 			id,
 			{ emailVerificationTokenHash: tokenHash, emailVerificationExpiresAt: expiresAt },
-			{ new: true, runValidators: true },
+			{ returnDocument: "after", runValidators: true },
 		).select(SAFE_USER_SELECT);
 	},
 
@@ -135,7 +135,7 @@ export const userServices = {
 					emailVerificationExpiresAt: "",
 				},
 			},
-			{ new: true, runValidators: true },
+			{ returnDocument: "after", runValidators: true },
 		).select(SAFE_USER_SELECT),
 
 	setPasswordResetToken: async (id: string, tokenHash: string, expiresAt: Date) => {
@@ -143,7 +143,7 @@ export const userServices = {
 		return UserModel.findByIdAndUpdate(
 			id,
 			{ passwordResetTokenHash: tokenHash, passwordResetExpiresAt: expiresAt },
-			{ new: true, runValidators: true },
+			{ returnDocument: "after", runValidators: true },
 		).select(SAFE_USER_SELECT);
 	},
 
@@ -166,14 +166,14 @@ export const userServices = {
 					passwordResetExpiresAt: "",
 				},
 			},
-			{ new: true, runValidators: true },
+			{ returnDocument: "after", runValidators: true },
 		).select(SAFE_USER_SELECT),
 
 	deleteById: async (id: string) => {
 		return await UserModel.findByIdAndUpdate(
 			id,
 			{ isActive: false },
-			{ new: true, runValidators: true },
+			{ returnDocument: "after", runValidators: true },
 		).select(SAFE_USER_SELECT);
 	},
 };

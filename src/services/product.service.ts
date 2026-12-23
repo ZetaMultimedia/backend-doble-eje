@@ -43,7 +43,7 @@ export const productServices = {
 	},
 	update: async (id: string, changes: ProductChanges) => {
 		return await ProductModel.findByIdAndUpdate(id, changes, {
-			new: true,
+			returnDocument: "after",
 			runValidators: true,
 		}).populate("category_id", "name");
 	},
@@ -57,7 +57,7 @@ export const productServices = {
 				pendingDeletionRequestedBy: requestedBy,
 				pendingDeletionReason: "Solicitud de eliminación administrativa",
 			},
-			{ new: true },
+			{ returnDocument: "after" },
 		);
 	},
 	permanentDelete: async (id: string) => {
@@ -79,7 +79,7 @@ export const productServices = {
 		return await ProductModel.findOneAndUpdate(
 			{ _id: id, active: true, stock: { $gte: quantity } },
 			{ $inc: { stock: -quantity } },
-			{ new: true },
+			{ returnDocument: "after" },
 		);
 	},
 	categoryExists: async (id: string) => {
