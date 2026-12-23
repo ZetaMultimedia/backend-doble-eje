@@ -555,4 +555,30 @@ describe("DELETE /api/categories/:id", () => {
     expect(result).toMatchObject({ scanned: 1, deleted: 1, retained: 0 });
     expect(await CategoryModel.findById(category._id)).toBeNull();
   });
+
+  it("mantenimiento en dry-run informa sin eliminar", async () => {
+    const category = await CategoryModel.create({ name: "Dry run" });
+    const product = await createProductIn(category._id);
+    const queued = await request(app)
+      .delete(`${BASE}/${category._id}`)
+      .set(auth(adminToken))
+      .send({ password: ADMIN_PASSWORD });
+    expect(queued.status).toBe(202);
+    await ProductModel.deleteOne({ _id: product._id });
+    await CategoryModel.updateOne(
+      { _id: category._id },
+      { pendingDeletionRequestedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) },
+    );
+
+    const previous = process.env.PENDING_DELETION_MAINTENANCE_DRY_RUN;
+    process.env.PENDING_DELETION_MAINTENANCE_DRY_RUN = "true";
+    try {
+      const result = await runPendingDeletionMaintenance();
+      expect(result).toMatchObject({ scanned: 1, deleted: 0, retained: 0, wouldDelete: 1, dryRun: true });
+      expect(await CategoryModel.findById(category._id)).not.toBeNull();
+    } finally {
+      if (previous === undefined) delete process.env.PENDING_DELETION_MAINTENANCE_DRY_RUN;
+      else process.env.PENDING_DELETION_MAINTENANCE_DRY_RUN = previous;
+    }
+  });
 });

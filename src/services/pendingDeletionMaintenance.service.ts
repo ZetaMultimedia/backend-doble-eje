@@ -16,6 +16,7 @@ function positiveEnvNumber(name: string, fallback: number) {
 export async function runPendingDeletionMaintenance(now = new Date()) {
 	const retentionMs = positiveEnvNumber("PENDING_DELETION_RETENTION_MS", DEFAULT_RETENTION_MS);
 	const batchSize = Math.floor(positiveEnvNumber("PENDING_DELETION_BATCH_SIZE", DEFAULT_BATCH_SIZE));
+	const dryRun = process.env.PENDING_DELETION_MAINTENANCE_DRY_RUN === "true";
 	const cutoff = new Date(now.getTime() - retentionMs);
 	const candidates = await CategoryModel.find({
 		isActive: false,
@@ -28,10 +29,15 @@ export async function runPendingDeletionMaintenance(now = new Date()) {
 
 	let deleted = 0;
 	let retained = 0;
+	let wouldDelete = 0;
 	for (const category of candidates) {
 		const references = await ProductModel.countDocuments({ category_id: category._id });
 		if (references > 0) {
 			retained += 1;
+			continue;
+		}
+		if (dryRun) {
+			wouldDelete += 1;
 			continue;
 		}
 		const result = await CategoryModel.deleteOne({
@@ -57,6 +63,10 @@ export async function runPendingDeletionMaintenance(now = new Date()) {
 			retained += 1;
 			continue;
 		}
+		if (dryRun) {
+			wouldDelete += 1;
+			continue;
+		}
 		const result = await CouponModel.deleteOne({
 			_id: coupon._id,
 			active: false,
@@ -78,6 +88,10 @@ export async function runPendingDeletionMaintenance(now = new Date()) {
 		const references = await OrderModel.countDocuments({ delivery_zone_id: zone._id });
 		if (references > 0) {
 			retained += 1;
+			continue;
+		}
+		if (dryRun) {
+			wouldDelete += 1;
 			continue;
 		}
 		const result = await ZoneModel.deleteOne({
@@ -108,6 +122,10 @@ export async function runPendingDeletionMaintenance(now = new Date()) {
 			retained += 1;
 			continue;
 		}
+		if (dryRun) {
+			wouldDelete += 1;
+			continue;
+		}
 		const result = await ProductModel.deleteOne({
 			_id: productId,
 			active: false,
@@ -120,5 +138,7 @@ export async function runPendingDeletionMaintenance(now = new Date()) {
 		scanned: candidates.length + couponCandidates.length + zoneCandidates.length + productCandidates.length,
 		deleted,
 		retained,
+		wouldDelete,
+		dryRun,
 	};
 }
