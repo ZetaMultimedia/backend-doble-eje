@@ -251,7 +251,9 @@ export const orderUseCases = {
 		if (!order) throw new Error("ORDER-NOT-FOUND");
 			const transitions: Record<ORDER_STATUS, ORDER_STATUS[]> = {
 				PENDING: [ORDER_STATUS.PENDING, ORDER_STATUS.PAID, ORDER_STATUS.CANCELLED],
-				PAID: [ORDER_STATUS.PREPARING, ORDER_STATUS.CANCELLED],
+				// Scheduling from the distribution board includes preparation; keep
+				// this transition usable for already-approved demo and manual orders.
+				PAID: [ORDER_STATUS.PREPARING, ORDER_STATUS.SCHEDULED, ORDER_STATUS.CANCELLED],
 				PREPARING: [ORDER_STATUS.SCHEDULED, ORDER_STATUS.CANCELLED],
 				SCHEDULED: [ORDER_STATUS.IN_DISTRIBUTION, ORDER_STATUS.CANCELLED],
 				IN_DISTRIBUTION: [ORDER_STATUS.DELIVERED, ORDER_STATUS.CANCELLED],
