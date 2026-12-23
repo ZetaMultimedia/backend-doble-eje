@@ -10,7 +10,10 @@
     "lint": "eslint src --ext .ts",
     "format": "prettier --write \"src/**/*.ts\"",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "demo:seed": "tsx src/scripts/demoData.ts seed",
+    "demo:summary": "tsx src/scripts/demoData.ts summary",
+    "demo:reset": "tsx src/scripts/demoData.ts reset"
   },
   "keywords": [],
   "author": "",
