@@ -3,6 +3,8 @@ import "dotenv/config";
 import { Types } from "mongoose";
 import { connectDB } from "../config/connectDb.js";
 import { CategoryModel } from "../models/category.model.js";
+import { CouponModel } from "../models/coupon.model.js";
+import { DeliveryLocationModel } from "../models/destination.models.js";
 import { CURRENCY, ProductModel } from "../models/product.model.js";
 import { ORDER_STATUS, OrderModel, PAYMENT_METHOD, PAYMENT_STATUS } from "../models/order.model.js";
 import { USER_ROLE, UserModel } from "../models/user.model.js";
@@ -96,12 +98,14 @@ async function zone(name: string, color: string) {
 async function order(
 	key: string,
 	userId: Types.ObjectId,
-	zoneId: Types.ObjectId,
+	zoneId: Types.ObjectId | null,
 	product: { _id: Types.ObjectId; name: string; price: number },
 	status: ORDER_STATUS,
 	paymentStatus: PAYMENT_STATUS,
 	deliveryAddress: string,
 	totalMultiplier: number,
+	coupon?: string,
+	discount = 0,
 ) {
 	const quantity = totalMultiplier;
 	const total = product.price * quantity;
@@ -123,9 +127,10 @@ async function order(
 				scheduled_delivery_date: new Date(Date.now() + 3 * 86_400_000),
 				scheduled_delivery_day: 3,
 				subtotal: total,
-				discount: 0,
+				discount,
 				total,
 				currency: CURRENCY.ARS,
+				coupon,
 				status,
 				payment_method: PAYMENT_METHOD.DIRECT_WIRE,
 				payment_status: paymentStatus,
@@ -134,6 +139,14 @@ async function order(
 			},
 		},
 		{ upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+	);
+}
+
+async function deliveryLocation(orderId: Types.ObjectId, userId: Types.ObjectId, address: string, coordinates: number[]) {
+	return DeliveryLocationModel.collection.updateOne(
+		{ order: orderId },
+		{ $set: { user: userId, address, location: { type: "Point", coordinates } } },
+		{ upsert: true },
 	);
 }
 
@@ -170,40 +183,75 @@ async function seed() {
 		}),
 	]);
 	const deliveryZone = await zone("Demo Centro", "#c8101c");
-	await Promise.all([
-		order("PAID", client!._id, deliveryZone!._id, featured!, ORDER_STATUS.PAID, PAYMENT_STATUS.APPROVED, "Demo 100", 4),
+	const couponName = `${DEMO_PREFIX} VERANO`;
+	await CouponModel.findOneAndUpdate(
+		{ name: couponName },
+		{
+			$set: {
+				description: `${DEMO_PREFIX} Cupón para revisar métricas.`,
+				discountType: "percentage",
+				value: 10,
+				expiration: new Date(Date.now() + 30 * 86_400_000),
+				active: true,
+				uses: false,
+				usedCount: 1,
+				minAmount: 0,
+				productIds: [],
+				categoryIds: [categoryRecord!._id],
+				subcategoryIds: [],
+				appliesTo: "components",
+				pendingDeletion: false,
+			},
+		},
+		{ upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+	);
+	const orders = await Promise.all([
+		order("PAID", client!._id, deliveryZone!._id, featured!, ORDER_STATUS.PAID, PAYMENT_STATUS.APPROVED, "Demo 100", 4, couponName, 5000),
 		order("PENDING", client!._id, deliveryZone!._id, regular!, ORDER_STATUS.PENDING, PAYMENT_STATUS.PENDING, "Demo 200", 1),
 		order("SCHEDULED", client!._id, deliveryZone!._id, featured!, ORDER_STATUS.SCHEDULED, PAYMENT_STATUS.APPROVED, "Demo 300", 2),
 		order("IN-DISTRIBUTION", client!._id, deliveryZone!._id, regular!, ORDER_STATUS.IN_DISTRIBUTION, PAYMENT_STATUS.APPROVED, "Demo 400", 3),
 		order("DELIVERED", client!._id, deliveryZone!._id, featured!, ORDER_STATUS.DELIVERED, PAYMENT_STATUS.APPROVED, "Demo 500", 1),
 		order("CANCELLED", client!._id, deliveryZone!._id, hidden!, ORDER_STATUS.CANCELLED, PAYMENT_STATUS.CANCELLED, "Demo 600", 1),
+		order("UNASSIGNED", client!._id, null, regular!, ORDER_STATUS.PAID, PAYMENT_STATUS.APPROVED, "Demo sin zona", 2),
 	]);
-	console.log("Demo fixtures seeded: users=4 categories=1 products=3 zones=1 orders=6");
+	await Promise.all(
+		orders
+			.filter((record) => record.delivery_zone_id)
+			.map((record, index) =>
+				deliveryLocation(record!._id, client!._id, `Demo ${index + 100}`, [-65.2 + index / 1000, -26.8]),
+			),
+	);
+	console.log("Demo fixtures seeded: users=4 categories=1 products=3 zones=1 coupons=1 orders=7");
 }
 
 async function reset() {
 	assertDemoWriteAllowed("reset");
 	const demoUsers = await UserModel.find({ email: { $regex: `^demo-.*@${DEMO_EMAIL_DOMAIN.replace(".", "\\.")}$` } }).select("_id");
 	const userIds = demoUsers.map((record) => record._id);
-	const [orders, products, categories, zones, users] = await Promise.all([
+	const demoOrders = await OrderModel.find({ user_id: { $in: userIds } }).select("_id");
+	const orderIds = demoOrders.map((record) => record._id);
+	const [orders, deliveryLocations, products, categories, zones, coupons, users] = await Promise.all([
 		OrderModel.deleteMany({ user_id: { $in: userIds } }),
+		DeliveryLocationModel.collection.deleteMany({ order: { $in: orderIds } }),
 		ProductModel.deleteMany({ name: { $regex: `^${DEMO_PREFIX.replace("[", "\\[").replace("]", "\\]")}` } }),
 		CategoryModel.deleteMany({ name: { $regex: `^${DEMO_PREFIX.replace("[", "\\[").replace("]", "\\]")}` } }),
 		ZoneModel.deleteMany({ name: "Demo Centro" }),
+		CouponModel.deleteMany({ name: `${DEMO_PREFIX} VERANO` }),
 		UserModel.deleteMany({ _id: { $in: userIds } }),
 	]);
-	console.log(`Demo fixtures reset: users=${users.deletedCount} categories=${categories.deletedCount} products=${products.deletedCount} zones=${zones.deletedCount} orders=${orders.deletedCount}`);
+	console.log(`Demo fixtures reset: users=${users.deletedCount} categories=${categories.deletedCount} products=${products.deletedCount} zones=${zones.deletedCount} coupons=${coupons.deletedCount} shipping=${deliveryLocations.deletedCount} orders=${orders.deletedCount}`);
 }
 
 async function summary() {
-	const [users, products, categories, zones, orders] = await Promise.all([
+	const [users, products, categories, zones, coupons, orders] = await Promise.all([
 		UserModel.countDocuments({ email: { $regex: `^demo-.*@${DEMO_EMAIL_DOMAIN.replace(".", "\\.")}$` } }),
 		ProductModel.countDocuments({ name: { $regex: `^${DEMO_PREFIX.replace("[", "\\[").replace("]", "\\]")}` } }),
 		CategoryModel.countDocuments({ name: { $regex: `^${DEMO_PREFIX.replace("[", "\\[").replace("]", "\\]")}` } }),
 		ZoneModel.countDocuments({ name: "Demo Centro" }),
+		CouponModel.countDocuments({ name: `${DEMO_PREFIX} VERANO` }),
 		OrderModel.countDocuments({ customer_name: { $regex: `^${DEMO_PREFIX.replace("[", "\\[").replace("]", "\\]")}` } }),
 	]);
-	console.log(`Demo fixture summary: users=${users} categories=${categories} products=${products} zones=${zones} orders=${orders}`);
+	console.log(`Demo fixture summary: users=${users} categories=${categories} products=${products} zones=${zones} coupons=${coupons} orders=${orders}`);
 }
 
 async function main() {
