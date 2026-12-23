@@ -348,6 +348,31 @@ export const orderUseCases = {
 		if (!updated) throw new Error("ORDER-NOT-FOUND");
 		return updated;
 	},
+	cancelByCustomer: async (id: string, userId: string) => {
+		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
+		const order = await orderServices.getById(id);
+		if (!order) throw new Error("ORDER-NOT-FOUND");
+		const ownerId = typeof order.user_id === "object" && "_id" in order.user_id
+			? String(order.user_id._id)
+			: String(order.user_id);
+		if (ownerId !== userId) throw new Error("ORDER-FORBIDDEN");
+		if (![ORDER_STATUS.PENDING, ORDER_STATUS.PAID, ORDER_STATUS.PREPARING, ORDER_STATUS.SCHEDULED].includes(order.status)) {
+			throw new Error("CANNOT-CANCEL-ORDER");
+		}
+		const updated = await orderServices.changeStatus(
+			id,
+			order.status,
+			ORDER_STATUS.CANCELLED,
+			userId,
+			order.payment_status ?? PAYMENT_STATUS.PENDING,
+		);
+		if (!updated) throw new Error("INVALID-TRANSITION");
+		await Promise.all(
+			reservedQuantities(updated).map(([productId, quantity]) => productServices.releaseStock(productId, quantity)),
+		);
+		if (updated.coupon) await couponServices.release(updated.coupon);
+		return updated;
+	},
 	// 52 - endpoint/payment: an admin reviews the payment of a pending order.
 	reviewPayment: async (id: string, status: PAYMENT_STATUS, adminId: string, reason?: string) => {
 		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
