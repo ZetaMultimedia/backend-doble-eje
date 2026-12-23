@@ -8,6 +8,7 @@ export interface IDeliveryLocation extends Document {
 	postalCode?: string;
 	city?: string;
 	province?: string;
+	availableForShipping: boolean;
 	reference?: string;
 	location: {
 		type: string;
@@ -57,6 +58,7 @@ const deliveryLocationSchema = new Schema<IDeliveryLocation>(
 		postalCode: { type: String, trim: true, maxlength: 20 },
 		city: { type: String, trim: true, maxlength: 100 },
 		province: { type: String, trim: true, maxlength: 100 },
+		availableForShipping: { type: Boolean, default: true },
 		reference: { type: String, trim: true, maxlength: 300 },
 		location: {
 			type: pointSchema,

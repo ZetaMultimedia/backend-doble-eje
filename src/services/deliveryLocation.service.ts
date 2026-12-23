@@ -6,6 +6,7 @@ export interface DeliveryLocationInput {
 	postalCode?: string;
 	city?: string;
 	province?: string;
+	availableForShipping?: boolean;
 	reference?: string;
 	longitude: number;
 	latitude: number;
@@ -24,6 +25,7 @@ export const deliveryLocationService = {
 				postalCode: input.postalCode,
 				city: input.city,
 				province: input.province,
+				availableForShipping: input.availableForShipping,
 				reference: input.reference,
 				location: { type: "Point", coordinates: [input.longitude, input.latitude] },
 			},
