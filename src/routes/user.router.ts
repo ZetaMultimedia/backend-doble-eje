@@ -5,6 +5,7 @@ import {
 	createUserValidation,
 	listUsersValidation,
 	updateUserValidation,
+	hardDeleteUserValidation,
 	userIdParamValidation,
 } from "../middleware/user.middleware.js";
 import { userControllers } from "../controllers/user.controller.js";
@@ -33,6 +34,12 @@ userRouter.delete(
 	userIdParamValidation,
 	validateRequest,
 	userControllers.remove,
+);
+userRouter.delete(
+	"/:id/permanent",
+	hardDeleteUserValidation,
+	validateRequest,
+	userControllers.permanentRemove,
 );
 
 export { userRouter };

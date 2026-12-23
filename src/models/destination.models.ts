@@ -3,8 +3,9 @@ import { Schema, model, Document } from "mongoose";
 // Interfaz para TypeScript
 export interface IDeliveryLocation extends Document {
 	user: Schema.Types.ObjectId;
-	order: Schema.Types.ObjectId;
+	order?: Schema.Types.ObjectId;
 	address?: string;
+	reference?: string;
 	location: {
 		type: string;
 		coordinates: number[];
@@ -41,14 +42,16 @@ const deliveryLocationSchema = new Schema<IDeliveryLocation>(
 		order: {
 			type: Schema.Types.ObjectId,
 			ref: "Order",
-			required: true,
-			unique: true, // Asumiendo que un pedido tiene una única ubicación de entrega
+			required: false,
+			sparse: true,
 			index: true,
 		},
 		address: {
 			type: String,
 			trim: true,
+			maxlength: 500,
 		},
+		reference: { type: String, trim: true, maxlength: 300 },
 		location: {
 			type: pointSchema,
 			required: true,

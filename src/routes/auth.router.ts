@@ -10,7 +10,11 @@ import {
 	passwordResetConfirmValidator,
 	passwordResetRequestValidator,
 	registerValidator,
+	profileUpdateValidator,
+	accountDeletionRequestValidator,
 } from "../validators/auth.validator.js";
+import { deliveryLocationControllers } from "../controllers/deliveryLocation.controller.js";
+import { deliveryLocationBodyValidator } from "../validators/deliveryLocation.validator.js";
 
 const authRouter = Router();
 const authRateLimiter = createAuthRateLimiter();
@@ -33,6 +37,22 @@ authRouter.post(
 );
 authRouter.post("/logout", authControllers.logout);
 authRouter.get("/me", requireAuth, authControllers.me);
+authRouter.patch("/me", requireAuth, profileUpdateValidator, handleValidation, authControllers.updateProfile);
+authRouter.post(
+	"/deletion-request",
+	requireAuth,
+	accountDeletionRequestValidator,
+	handleValidation,
+	authControllers.requestAccountDeletion,
+);
+authRouter.get("/delivery-location", requireAuth, deliveryLocationControllers.get);
+authRouter.put(
+	"/delivery-location",
+	requireAuth,
+	deliveryLocationBodyValidator,
+	handleValidation,
+	deliveryLocationControllers.upsert,
+);
 authRouter.get("/notification-preferences", requireAuth, authControllers.notificationPreferences);
 authRouter.patch(
 	"/notification-preferences",

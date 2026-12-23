@@ -1,7 +1,15 @@
 import bcrypt from "bcryptjs";
 import { isValidObjectId } from "mongoose";
-import { USER_ROLE } from "../models/user.model.js";
+import { USER_ROLE, UserModel } from "../models/user.model.js";
 import { userServices } from "../services/user.service.js";
+import { OrderModel } from "../models/order.model.js";
+import { DeliveryLocationModel } from "../models/destination.models.js";
+import { InquiryModel } from "../models/inquiry.model.js";
+import { NotificationModel } from "../models/notification.model.js";
+import { CouponModel } from "../models/coupon.model.js";
+import { ProductModel } from "../models/product.model.js";
+import { CategoryModel } from "../models/category.model.js";
+import { ZoneModel } from "../models/zone.model.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
@@ -196,6 +204,64 @@ export const userUseCases = {
 		const deactivated = await userServices.deleteById(id);
 		if (!deactivated) throw new Error("USER-NOT-FOUND");
 		return deactivated;
+	},
+
+	permanentlyDelete: async (id: string, requesterId: string) => {
+		assertValidId(id);
+		if (id === requesterId) throw new Error("CANNOT-DELETE-SELF");
+		const user = await userServices.findById(id);
+		if (!user) throw new Error("USER-NOT-FOUND");
+		if (user.role === USER_ROLE.MASTER_ADMIN) throw new Error("CANNOT-DELETE-MASTER-ADMIN");
+
+		const [
+			orders,
+			locations,
+			inquiries,
+			notifications,
+			coupons,
+			products,
+			userAuditReferences,
+			categoryAuditReferences,
+			zoneAuditReferences,
+		] = await Promise.all([
+			OrderModel.countDocuments({
+				$or: [
+					{ user_id: id },
+					{ "payment_history.by": id },
+					{ "receipt.uploaded_by": id },
+					{ "history.by": id },
+				],
+			}),
+			DeliveryLocationModel.countDocuments({ user: id } as never),
+			InquiryModel.countDocuments({ userId: id } as never),
+			NotificationModel.countDocuments({ userId: id } as never),
+			CouponModel.countDocuments({
+				$or: [{ userId: id }, { pendingDeletionRequestedBy: id }],
+			} as never),
+			ProductModel.countDocuments({
+				$or: [{ createdBy_id: id }, { pendingDeletionRequestedBy: id }],
+			} as never),
+			UserModel.countDocuments({ pendingDeletionRequestedBy: id } as never),
+			CategoryModel.countDocuments({ pendingDeletionRequestedBy: id } as never),
+			ZoneModel.countDocuments({ pendingDeletionRequestedBy: id } as never),
+		]);
+		if (
+			orders > 0 ||
+			locations > 0 ||
+			inquiries > 0 ||
+			notifications > 0 ||
+			coupons > 0 ||
+			products > 0 ||
+			userAuditReferences > 0 ||
+			categoryAuditReferences > 0 ||
+			zoneAuditReferences > 0
+		) {
+			throw new Error("USER-HAS-REFERENCES");
+		}
+
+		const result = await userServices.permanentlyDelete(id);
+		if (result.deletedCount !== 1) throw new Error("USER-NOT-FOUND");
+		return true;
 	},
 };
 

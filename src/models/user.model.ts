@@ -13,9 +13,14 @@ interface User {
 	firstName: string;
 	lastName: string;
 	email: string;
+	username?: string;
 	passwordHash: string;
 	role: USER_ROLE;
 	isActive: boolean;
+	pendingDeletion: boolean;
+	pendingDeletionRequestedAt?: Date | null;
+	pendingDeletionRequestedBy?: Schema.Types.ObjectId | null;
+	pendingDeletionReason?: string;
 	emailVerified: boolean;
 	emailVerificationTokenHash?: string;
 	emailVerificationExpiresAt?: Date;
@@ -71,6 +76,18 @@ const userSchema = new Schema<User>(
 			required: true,
 			default: true,
 		},
+		username: {
+			type: String,
+			trim: true,
+			lowercase: true,
+			unique: true,
+			sparse: true,
+			maxlength: 40,
+		},
+		pendingDeletion: { type: Boolean, required: true, default: false },
+		pendingDeletionRequestedAt: { type: Date, default: null },
+		pendingDeletionRequestedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+		pendingDeletionReason: { type: String, trim: true, default: "" },
 		emailVerified: { type: Boolean, required: true, default: true },
 		emailVerificationTokenHash: { type: String, select: false },
 		emailVerificationExpiresAt: { type: Date, select: false },

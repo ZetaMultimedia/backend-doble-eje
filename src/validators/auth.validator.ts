@@ -82,6 +82,30 @@ const passwordResetConfirmValidator = [
 	}).withMessage("Solo se admiten token y contraseña"),
 ];
 
+const profileUpdateValidator = [
+	body("firstName").optional().isString().trim().notEmpty().isLength({ max: 100 }),
+	body("lastName").optional().isString().trim().notEmpty().isLength({ max: 100 }),
+	body("email").optional().isString().trim().isEmail().normalizeEmail(),
+	body("username")
+		.optional()
+		.isString()
+		.trim()
+		.matches(/^[a-zA-Z0-9._-]{3,40}$/)
+		.withMessage("El nombre de usuario debe tener entre 3 y 40 caracteres"),
+	body("password").optional().isString().isLength({ min: 8, max: 72 }),
+	body("passwordHash").not().exists().withMessage("passwordHash no puede ser modificado"),
+	body().custom((value) => {
+		const allowed = ["firstName", "lastName", "email", "password"];
+		return value && Object.keys(value).every((key) => allowed.includes(key)) &&
+			allowed.some((key) => value[key] !== undefined);
+	}).withMessage("Debe enviar al menos un campo válido para actualizar"),
+];
+
+const accountDeletionRequestValidator = [
+	body().custom((value) => value && Object.keys(value).length === 0)
+		.withMessage("La solicitud no admite campos"),
+];
+
 function handleValidation(req: Request, res: Response, next: NextFunction) {
 	const result = validationResult(req);
 	if (!result.isEmpty()) {
@@ -105,4 +129,6 @@ export {
 	passwordResetConfirmValidator,
 	passwordResetRequestValidator,
 	registerValidator,
+	profileUpdateValidator,
+	accountDeletionRequestValidator,
 };

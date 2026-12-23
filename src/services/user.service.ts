@@ -13,6 +13,7 @@ export interface CreateUserData {
 	firstName: string;
 	lastName: string;
 	email: string;
+	username?: string;
 	passwordHash: string;
 	role: USER_ROLE;
 	isActive: boolean;
@@ -22,6 +23,7 @@ export interface UpdateUserData {
 	firstName?: string;
 	lastName?: string;
 	email?: string;
+	username?: string;
 	passwordHash?: string;
 	role?: USER_ROLE;
 	isActive?: boolean;
@@ -31,6 +33,10 @@ export interface UpdateUserData {
 	emailVerificationExpiresAt?: Date;
 	passwordResetTokenHash?: string;
 	passwordResetExpiresAt?: Date;
+	pendingDeletion?: boolean;
+	pendingDeletionRequestedAt?: Date | null;
+	pendingDeletionRequestedBy?: string | null;
+	pendingDeletionReason?: string;
 }
 
 export interface UserListFilter {
@@ -94,6 +100,7 @@ export const userServices = {
 	findByEmail: async (email: string) => {
 		return await UserModel.findOne({ email });
 	},
+	findByUsername: async (username: string) => UserModel.findOne({ username: username.trim().toLowerCase() }),
 
 	create: async (data: CreateUserData | LegacyCreateUserData) => {
 		const user = await UserModel.create(normalizeCreateData(data));
@@ -176,4 +183,18 @@ export const userServices = {
 			{ returnDocument: "after", runValidators: true },
 		).select(SAFE_USER_SELECT);
 	},
+
+	requestDeletion: async (id: string) =>
+		UserModel.findByIdAndUpdate(
+			id,
+			{
+				pendingDeletion: true,
+				pendingDeletionRequestedAt: new Date(),
+				pendingDeletionRequestedBy: id,
+				pendingDeletionReason: "Solicitud del titular de la cuenta",
+			},
+			{ returnDocument: "after", runValidators: true },
+		).select(SAFE_USER_SELECT),
+
+	permanentlyDelete: async (id: string) => UserModel.deleteOne({ _id: id }),
 };

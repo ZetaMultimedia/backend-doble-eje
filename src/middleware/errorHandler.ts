@@ -12,6 +12,18 @@ const ERROR_MAP: Record<string, ErrorBody> = {
 		status: 400,
 		message: "No podés eliminar tu propio usuario",
 	},
+	"CANNOT-DELETE-MASTER-ADMIN": {
+		status: 400,
+		message: "No se puede eliminar una cuenta Master Admin",
+	},
+	"INVALID-PASSWORD": {
+		status: 401,
+		message: "La contraseña es incorrecta",
+	},
+	"USER-HAS-REFERENCES": {
+		status: 409,
+		message: "No se puede eliminar el usuario porque conserva pedidos o ubicaciones asociadas",
+	},
 	"CANNOT-DEACTIVATE-MASTER-ADMIN": {
 		status: 400,
 		message: "No se puede desactivar una cuenta Master Admin",
