@@ -1,7 +1,7 @@
 import { QueryFilter, SortOrder } from "mongoose";
 import { CategoryModel } from "../models/category.model.js";
 import { Product, ProductModel } from "../models/product.model.js";
-import { OrderModel } from "../models/order.model.js";
+import { OrderModel, PAYMENT_STATUS } from "../models/order.model.js";
 import { KitModel } from "../models/kit.model.js";
 import { CouponModel } from "../models/coupon.model.js";
 
@@ -33,6 +33,43 @@ export const productServices = {
 		]);
 		return { items, total, featuredTotal, hiddenTotal };
 	},
+	topSelling: async (limit: number) =>
+		OrderModel.aggregate<{ productId: string; units: number; orders: number }>([
+			{ $match: { payment_status: PAYMENT_STATUS.APPROVED } },
+			{ $unwind: "$items" },
+			{
+				$group: {
+					_id: "$items.product_id",
+					units: { $sum: "$items.quantity" },
+					orders: { $addToSet: "$_id" },
+				},
+			},
+			{
+				$lookup: {
+					from: ProductModel.collection.name,
+					localField: "_id",
+					foreignField: "_id",
+					as: "product",
+				},
+			},
+			{ $unwind: "$product" },
+			{
+				$match: {
+					"product.active": true,
+					$or: [{ "product.hidden": false }, { "product.hidden": { $exists: false } }],
+				},
+			},
+			{ $sort: { units: -1, _id: 1 } },
+			{ $limit: limit },
+			{
+				$project: {
+					_id: 0,
+					productId: { $toString: "$_id" },
+					units: 1,
+					orders: { $size: "$orders" },
+				},
+			},
+		]),
 	findById: async (id: string) => {
 		return await ProductModel.findById(id)
 			.populate("category_id", "name")

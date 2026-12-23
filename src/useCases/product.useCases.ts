@@ -32,6 +32,10 @@ interface CompatibleQuery {
 	kitId?: string;
 }
 
+interface TopSellingQuery {
+	limit: number;
+}
+
 interface ProductInput {
 	name: string;
 	description: string;
@@ -99,6 +103,9 @@ export const productUseCases = {
 			hiddenTotal,
 		};
 	},
+	topSelling: async ({ limit }: TopSellingQuery = { limit: 10 }) => ({
+		items: await productServices.topSelling(limit),
+	}),
 	getById: async (id: string, includeInactive = false) => {
 		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
 		const product = await productServices.findById(id);
