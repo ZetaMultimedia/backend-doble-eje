@@ -250,7 +250,7 @@ export const orderUseCases = {
 		const order = await orderServices.getById(id);
 		if (!order) throw new Error("ORDER-NOT-FOUND");
 			const transitions: Record<ORDER_STATUS, ORDER_STATUS[]> = {
-				PENDING: [ORDER_STATUS.PENDING, ORDER_STATUS.PAID, ORDER_STATUS.CANCELLED],
+				PENDING: [ORDER_STATUS.PENDING, ORDER_STATUS.PAID, ORDER_STATUS.SCHEDULED, ORDER_STATUS.CANCELLED],
 				// Scheduling from the distribution board includes preparation; keep
 				// this transition usable for already-approved demo and manual orders.
 				PAID: [ORDER_STATUS.PREPARING, ORDER_STATUS.SCHEDULED, ORDER_STATUS.CANCELLED],
@@ -360,6 +360,22 @@ export const orderUseCases = {
 		const updated = await orderServices.changePaymentStatus(id, current, status, adminId, reason);
 		// Someone else reviewed it in the meantime.
 		if (!updated) throw new Error("INVALID-PAYMENT-TRANSITION");
+		const event =
+			status === PAYMENT_STATUS.APPROVED
+				? NOTIFICATION_EVENT.PAYMENT_APPROVED
+				: status === PAYMENT_STATUS.REJECTED
+					? NOTIFICATION_EVENT.PAYMENT_REJECTED
+					: null;
+		if (event) {
+			void notificationEventService
+				.emit({
+					userId: String(updated.user_id),
+					event,
+					data: { orderId: String(updated._id), paymentStatus: status, reason: reason ?? null },
+					dedupeKey: `order:${String(updated._id)}:payment:${status}`,
+				})
+				.catch((error) => console.error("Error al crear notificación de revisión de pago", error));
+		}
 		return updated;
 	},
 	listMine: async (userId: string) => {

@@ -9,11 +9,17 @@ export const deliveryLocationControllers = {
 	upsert: async (req: Request, res: Response) => {
 		const data = {
 			address: req.body.address,
+			postalCode: req.body.postalCode,
+			city: req.body.city,
+			province: req.body.province,
 			reference: req.body.reference,
 			longitude: req.body.longitude,
 			latitude: req.body.latitude,
 		} as {
 			address?: string;
+			postalCode?: string;
+			city?: string;
+			province?: string;
 			reference?: string;
 			longitude: number;
 			latitude: number;

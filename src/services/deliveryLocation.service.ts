@@ -3,6 +3,9 @@ import type { QueryFilter } from "mongoose";
 
 export interface DeliveryLocationInput {
 	address?: string;
+	postalCode?: string;
+	city?: string;
+	province?: string;
 	reference?: string;
 	longitude: number;
 	latitude: number;
@@ -18,6 +21,9 @@ export const deliveryLocationService = {
 			{
 				user: userId,
 				address: input.address,
+				postalCode: input.postalCode,
+				city: input.city,
+				province: input.province,
 				reference: input.reference,
 				location: { type: "Point", coordinates: [input.longitude, input.latitude] },
 			},
