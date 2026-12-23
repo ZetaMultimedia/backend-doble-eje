@@ -7,6 +7,9 @@ export const userControllers = {
 			const result = await userUseCases.list({
 				page: req.query.page,
 				limit: req.query.limit,
+				search: req.query.search,
+				role: req.query.role,
+				active: req.query.active,
 			});
 			return res.status(200).json(result);
 		} catch (error) {

@@ -145,10 +145,10 @@ describe("/api/orders with the cookie session", () => {
 });
 
 describe("/api/users with the cookie session", () => {
-	it("is only for the Master Admin", async () => {
+	it("is available to Admin and Master Admin", async () => {
 		expect((await request(app).get("/api/users")).status).toBe(401);
 		expect((await request(app).get("/api/users").set("Cookie", cookieFor(USER_ROLE.ADMIN))).status).toBe(
-			403,
+			200,
 		);
 		expect(
 			(await request(app).get("/api/users").set("Cookie", cookieFor(USER_ROLE.MASTER_ADMIN))).status,

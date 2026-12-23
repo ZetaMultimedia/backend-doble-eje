@@ -299,7 +299,7 @@ describe("PATCH /api/users/:id", () => {
 		expect(userFindByIdAndUpdateMock).not.toHaveBeenCalled();
 	});
 
-	it("devuelve 403 para admin", async () => {
+	it("permite actualizar usuarios como admin", async () => {
 		mockAuth();
 		userFindByIdMock.mockReturnValueOnce({
 			select: vi.fn().mockResolvedValue({
@@ -309,13 +309,31 @@ describe("PATCH /api/users/:id", () => {
 				isActive: true,
 			}),
 		});
+		userFindByIdMock.mockReturnValueOnce({
+			select: vi.fn().mockResolvedValue({
+				_id: targetId,
+				email: "target@test.com",
+				role: USER_ROLE.CLIENT,
+				isActive: true,
+			}),
+		});
+		userFindByIdAndUpdateMock.mockReturnValue({
+			select: vi.fn().mockResolvedValue({
+				_id: targetId,
+				firstName: "X",
+				lastName: "Target",
+				email: "target@test.com",
+				role: USER_ROLE.CLIENT,
+				isActive: true,
+			}),
+		});
 
 		const res = await request(app)
 			.patch(`/api/users/${targetId}`)
 			.set("Authorization", "Bearer valid-token")
 			.send({ firstName: "X" });
 
-		expect(res.status).toBe(403);
+		expect(res.status).toBe(200);
 	});
 
 	it("devuelve 403 para cliente", async () => {

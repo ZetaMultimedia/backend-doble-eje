@@ -1,5 +1,5 @@
-import { UserModel } from "../models/user.model.js";
-import { USER_ROLE, type NotificationPreferences } from "../models/user.model.js";
+import { UserModel, USER_ROLE, type NotificationPreferences, type User } from "../models/user.model.js";
+import { QueryFilter } from "mongoose";
 
 const SAFE_USER_SELECT = "-passwordHash";
 
@@ -33,6 +33,12 @@ export interface UpdateUserData {
 	passwordResetExpiresAt?: Date;
 }
 
+export interface UserListFilter {
+	search?: string;
+	role?: USER_ROLE;
+	active?: boolean;
+}
+
 type LegacyCreateUserData = {
 	name: string;
 	lastname: string;
@@ -57,11 +63,22 @@ function normalizeCreateData(
 }
 
 export const userServices = {
-	list: async (page: number, limit: number) => {
+	list: async (page: number, limit: number, options: UserListFilter = {}) => {
 		const skip = (page - 1) * limit;
+		const filter: QueryFilter<User> = {};
+		if (options.search?.trim()) {
+			const search = options.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+			filter.$or = [
+				{ firstName: { $regex: search, $options: "i" } },
+				{ lastName: { $regex: search, $options: "i" } },
+				{ email: { $regex: search, $options: "i" } },
+			];
+		}
+		if (options.role) filter.role = options.role;
+		if (options.active !== undefined) filter.isActive = options.active;
 		const [users, total] = await Promise.all([
-			UserModel.find().select(SAFE_USER_SELECT).sort({ createdAt: -1 }).skip(skip).limit(limit),
-			UserModel.countDocuments(),
+			UserModel.find(filter).select(SAFE_USER_SELECT).sort({ createdAt: -1 }).skip(skip).limit(limit),
+			UserModel.countDocuments(filter),
 		]);
 		return { users, total };
 	},

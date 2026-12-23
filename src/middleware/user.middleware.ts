@@ -16,6 +16,22 @@ export const listUsersValidation = [
 		.isInt({ min: 1, max: MAX_LIMIT })
 		.withMessage(`limit debe ser un entero entre 1 y ${MAX_LIMIT}`)
 		.toInt(),
+	query("search")
+		.optional()
+		.isString()
+		.withMessage("search debe ser texto")
+		.trim()
+		.isLength({ max: 100 })
+		.withMessage("search es demasiado largo"),
+	query("role")
+		.optional()
+		.isIn(roles)
+		.withMessage(`role debe ser uno de: ${roles.join(", ")}`),
+	query("active")
+		.optional()
+		.isBoolean()
+		.withMessage("active debe ser booleano")
+		.toBoolean(),
 ];
 
 export const userIdParamValidation = [

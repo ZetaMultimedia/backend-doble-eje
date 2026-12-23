@@ -117,12 +117,12 @@ describe("GET /api/users/:id", () => {
 		expect(res.status).toBe(400);
 	});
 
-	it("devuelve 403 para admin", async () => {
+	it("permite a admin obtener un usuario por id", async () => {
 		mockAuth(USER_ROLE.ADMIN);
 		const res = await request(app)
 			.get(`/api/users/${targetId}`)
 			.set("Authorization", "Bearer valid-token");
-		expect(res.status).toBe(403);
+		expect(res.status).toBe(200);
 	});
 
 	it("devuelve 403 para cliente", async () => {
