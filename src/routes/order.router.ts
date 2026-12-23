@@ -11,6 +11,7 @@ orderRouter.post("/manual", requireRoles(...ADMIN_ROLES), validateOrder, orderCo
 orderRouter.patch("/:id/status", requireRoles(...ADMIN_ROLES), validateOrderStatus, orderControllers.updateStatus);
 orderRouter.patch("/:id/delivery", requireRoles(...OPERATIONAL_ROLES), orderControllers.updateDelivery);
 orderRouter.patch("/:id/payment", requireRoles(...ADMIN_ROLES), validatePaymentReview, orderControllers.reviewPayment);
+orderRouter.post("/:id/cancel", orderControllers.cancel);
 orderRouter.get("/me", orderControllers.listMine);
 orderRouter.get(
   "/",

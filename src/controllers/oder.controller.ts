@@ -8,6 +8,7 @@ const ERRORS: Record<string, [number, string]> = {
 	"KIT-VALIDATION": [400, "El kit no cumple las reglas de compatibilidad"],
 	"ORDER-NOT-FOUND": [404, "Orden no encontrada"],
 	"ORDER-FORBIDDEN": [403, "No podés ver esta orden"],
+	"CANNOT-CANCEL-ORDER": [409, "Este pedido ya no se puede cancelar"],
 	"INVALID-TRANSITION": [409, "El pedido no puede pasar a ese estado"],
 	// 52 - endpoint/payment. Also what the second of two simultaneous reviews gets.
 	"INVALID-PAYMENT-TRANSITION": [409, "El pago no puede pasar a ese estado"],
@@ -67,6 +68,14 @@ export const orderControllers = {
 	updateDelivery: async (req: Request, res: Response) => {
 		try {
 			const order = await orderUseCases.updateDelivery(req.params.id as string, req.body ?? {});
+			res.status(200).json(order);
+		} catch (error) {
+			sendError(res, error);
+		}
+	},
+	cancel: async (req: Request, res: Response) => {
+		try {
+			const order = await orderUseCases.cancelByCustomer(req.params.id as string, req.user!.id);
 			res.status(200).json(order);
 		} catch (error) {
 			sendError(res, error);
