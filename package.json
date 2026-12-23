@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "demo:seed": "tsx src/scripts/demoData.ts seed",
     "demo:summary": "tsx src/scripts/demoData.ts summary",
-    "demo:reset": "tsx src/scripts/demoData.ts reset"
+    "demo:reset": "tsx src/scripts/demoData.ts reset",
+    "catalog:update": "tsx src/scripts/updateCatalogFromSeed.ts"
   },
   "keywords": [],
   "author": "",
