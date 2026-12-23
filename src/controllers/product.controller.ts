@@ -73,6 +73,14 @@ export const productControllers = {
 			return handleError(res, error, "list products");
 		}
 	},
+	topSelling: async (req: Request, res: Response) => {
+		try {
+			const { limit = 10 } = matchedData(req, { locations: ["query"] });
+			return res.status(200).json(await productUseCases.topSelling({ limit }));
+		} catch (error) {
+			return handleError(res, error, "list top-selling products");
+		}
+	},
 	getById: async (req: Request, res: Response) => {
 		try {
 			const { includeInactive } = matchedData(req, { locations: ["query"] });

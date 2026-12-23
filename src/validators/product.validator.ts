@@ -60,6 +60,14 @@ const compatibleQuery = [
 		.optional()
 		.isInt({ min: 1, max: 50 })
 		.withMessage("limit debe estar entre 1 y 50")
+	.toInt(),
+];
+
+const topSellingQuery = [
+	query("limit")
+		.optional()
+		.isInt({ min: 1, max: 20 })
+		.withMessage("limit debe estar entre 1 y 20")
 		.toInt(),
 ];
 
@@ -151,5 +159,6 @@ export {
 	keepValidatedBody,
 	listProductsQuery,
 	productIdParam,
+	topSellingQuery,
 	updateProductBody,
 };

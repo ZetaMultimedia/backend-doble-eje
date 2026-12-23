@@ -15,6 +15,7 @@ import {
 	keepValidatedBody,
 	listProductsQuery,
 	productIdParam,
+	topSellingQuery,
 	updateProductBody,
 } from "../validators/product.validator.js";
 
@@ -29,6 +30,12 @@ productRouter.get(
 	listProductsQuery,
 	handleValidation,
 	productControllers.list,
+);
+productRouter.get(
+	"/top-selling",
+	topSellingQuery,
+	handleValidation,
+	productControllers.topSelling,
 );
 // Public: products that can go in the same kit (Page/Kit).
 productRouter.get(
