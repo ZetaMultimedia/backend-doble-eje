@@ -68,6 +68,34 @@ export const authControllers = {
 			return res.status(500).json({ message: "Error interno del servidor" });
 		}
 	},
+	updateProfile: async (req: Request, res: Response) => {
+		try {
+			const changes = {
+				firstName: req.body.firstName,
+				lastName: req.body.lastName,
+				username: req.body.username,
+				email: req.body.email,
+				password: req.body.password,
+			};
+			const user = await authUseCases.updateProfile(req.user!.id, changes);
+			return res.status(200).json({ user });
+		} catch (error) {
+			if (errorCode(error) === "USER-NOT-FOUND") return res.status(404).json({ message: "Usuario no encontrado" });
+			if (errorCode(error) === "EMAIL-IN-USE") return res.status(409).json({ message: "El email ya está registrado" });
+			console.error("Error al actualizar perfil", error);
+			return res.status(500).json({ message: "Error interno del servidor" });
+		}
+	},
+	requestAccountDeletion: async (req: Request, res: Response) => {
+		try {
+			const result = await authUseCases.requestAccountDeletion(req.user!.id);
+			return res.status(202).json({ deletion: result });
+		} catch (error) {
+			if (errorCode(error) === "USER-NOT-FOUND") return res.status(404).json({ message: "Usuario no encontrado" });
+			console.error("Error al solicitar eliminación de cuenta", error);
+			return res.status(500).json({ message: "Error interno del servidor" });
+		}
+	},
 	notificationPreferences: async (req: Request, res: Response) => {
 		try {
 			const preferences = await authUseCases.notificationPreferences(req.user!.id);

@@ -137,3 +137,17 @@ export const updateUserValidation = [
 		return true;
 	}),
 ];
+
+export const hardDeleteUserValidation = [
+	param("id").isMongoId().withMessage("El id de usuario no es válido"),
+	body("password")
+		.isString()
+		.isLength({ min: 1, max: 128 })
+		.withMessage("password es requerido"),
+	body().custom((_, { req }) => {
+		if (Object.keys(req.body).some((key) => key !== "password")) {
+			throw new Error("Solo se admite password");
+		}
+		return true;
+	}),
+];

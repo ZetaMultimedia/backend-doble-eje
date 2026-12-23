@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { userUseCases } from "../useCases/user.useCases.js";
+import { authUseCases } from "../useCases/auth.useCases.js";
 
 export const userControllers = {
 	list: async (req: Request, res: Response, next: NextFunction) => {
@@ -66,6 +67,16 @@ export const userControllers = {
 		try {
 			await userUseCases.deleteById(req.params.id as string, req.user!.id);
 			return res.status(200).json({ message: "Usuario desactivado correctamente" });
+		} catch (error) {
+			return next(error);
+		}
+	},
+
+	permanentRemove: async (req: Request, res: Response, next: NextFunction) => {
+		try {
+			await authUseCases.verifyCurrentPassword(req.user!.id, req.body.password);
+			await userUseCases.permanentlyDelete(req.params.id as string, req.user!.id);
+			return res.status(204).send();
 		} catch (error) {
 			return next(error);
 		}

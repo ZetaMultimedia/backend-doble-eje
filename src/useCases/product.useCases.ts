@@ -189,17 +189,28 @@ export const productUseCases = {
 		if (!product || !product.active) throw new Error("PRODUCT-NOT-FOUND");
 
 		const subcategoryId = productSubcategoryId(product);
+		const categoryId = toId(product.category_id);
+		const hasExplicitSubcategory = Boolean(toId(product.subcategory_id));
+		const isGeneralDefault =
+			!hasExplicitSubcategory &&
+			typeof product.category_id === "object" &&
+			product.category_id &&
+			String((product.category_id as { name?: unknown }).name ?? "").trim().toLowerCase() === "general";
 		const kitFilter: Record<string, unknown> = { active: true };
 		if (kitId) {
 			if (!isValidObjectId(kitId)) throw new Error("KIT-NOT-FOUND");
 			kitFilter._id = kitId;
 		}
-		const kits = (await KitModel.find(kitFilter).sort({ name: 1 })).filter((kit) =>
-			ruleSubcategoryIds(kit.compatibility).includes(subcategoryId as string),
-		);
+		const kits = isGeneralDefault
+			? []
+			: (await KitModel.find(kitFilter).sort({ name: 1 })).filter((kit) =>
+				ruleSubcategoryIds(kit.compatibility).includes(subcategoryId as string),
+			);
 		if (kitId && kits.length === 0) throw new Error("KIT-NOT-FOUND");
 
-		const subcategories = [...new Set(kits.flatMap((kit) => ruleSubcategoryIds(kit.compatibility)))];
+		const subcategories = isGeneralDefault && categoryId
+			? [categoryId]
+			: [...new Set(kits.flatMap((kit) => ruleSubcategoryIds(kit.compatibility)))];
 		const empty = { items: [], page, limit, total: 0, totalPages: 0 };
 		const base = {
 			product: { _id: product._id, name: product.name, subcategory_id: subcategoryId },

@@ -11,6 +11,7 @@ interface RegisterInput {
 	name: string;
 	lastname: string;
 	email: string;
+	username?: string;
 	password: string;
 }
 
@@ -21,9 +22,12 @@ interface UserLike {
 	name?: string;
 	lastname?: string;
 	email: string;
+	username?: string;
 	role?: USER_ROLE | null;
 	isActive?: boolean;
 	active?: boolean;
+	pendingDeletion?: boolean;
+	pendingDeletionRequestedAt?: Date | null;
 }
 
 // Never send passwordHash (or any other internal field) to the client.
@@ -33,13 +37,44 @@ function toPublicUser(user: UserLike) {
 		name: user.firstName ?? user.name ?? "",
 		lastname: user.lastName ?? user.lastname ?? "",
 		email: user.email,
+		username: user.username,
 		role: user.role ?? USER_ROLE.CLIENT,
 		active: user.isActive ?? user.active ?? false,
+		deletionRequested: user.pendingDeletion ?? false,
+		deletionRequestedAt: user.pendingDeletionRequestedAt ?? null,
 	};
 }
 
 function normalizeEmail(email: string) {
 	return email.trim().toLowerCase();
+}
+
+function usernameBase(user: { firstName?: string; lastName?: string; email?: string }) {
+	return (user.firstName ?? user.lastName ?? user.email?.split("@")[0] ?? "usuario")
+		.toLowerCase()
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/[^a-z0-9]/g, "")
+		.slice(0, 28) || "usuario";
+}
+
+async function ensureUsername(user: { _id: unknown; username?: string; firstName?: string; lastName?: string; email: string }) {
+	if (user.username) return user;
+	const base = usernameBase(user);
+	for (let attempt = 0; attempt < 20; attempt += 1) {
+		const candidate = `${base}${Math.floor(Math.random() * 9000 + 1000)}`;
+		const existing = await (userServices as typeof userServices & {
+			findByUsername?: (value: string) => Promise<unknown>;
+			updateById?: (id: string, data: { username: string }) => Promise<unknown>;
+		}).findByUsername?.(candidate);
+		if (!existing) {
+			const services = userServices as typeof userServices & {
+				updateById?: (id: string, data: { username: string }) => Promise<unknown>;
+			};
+			return (await services.updateById?.(String(user._id), { username: candidate })) ?? { ...user, username: candidate };
+		}
+	}
+	throw new Error("USERNAME-GENERATION-FAILED");
 }
 
 function hashPassword(password: string) {
@@ -71,7 +106,7 @@ export const authUseCases = {
 		// create() reads the user back from the database; it should always exist.
 		if (!user) throw new Error("USER-NOT-CREATED");
 
-		const publicUser = toPublicUser(user);
+		const publicUser = toPublicUser(await ensureUsername(user));
 		return { user: publicUser };
 	},
 	login: async (rawEmail: string, password: string) => {
@@ -96,7 +131,7 @@ export const authUseCases = {
 	me: async (id: string) => {
 		const user = await userServices.findById(id);
 		if (!user) throw new Error("USER-NOT-FOUND");
-		return toPublicUser(user);
+		return toPublicUser(await ensureUsername(user));
 	},
 	notificationPreferences: async (id: string) => {
 		const user = await userServices.findById(id);
@@ -119,6 +154,46 @@ export const authUseCases = {
 		const updated = await userServices.updateById(id, { notificationPreferences: preferences });
 		if (!updated) throw new Error("USER-NOT-FOUND");
 		return updated.notificationPreferences;
+	},
+	updateProfile: async (
+		id: string,
+		changes: { firstName?: string; lastName?: string; username?: string; email?: string; password?: string },
+	) => {
+		const current = await userServices.findById(id);
+		if (!current) throw new Error("USER-NOT-FOUND");
+		const data: {
+			firstName?: string;
+			lastName?: string;
+			email?: string;
+			username?: string;
+			passwordHash?: string;
+		} = {};
+		if (changes.firstName !== undefined) data.firstName = changes.firstName.trim();
+		if (changes.lastName !== undefined) data.lastName = changes.lastName.trim();
+		if (changes.username !== undefined) {
+			const username = changes.username.trim().toLowerCase();
+			const existing = await userServices.findByUsername(username);
+			if (existing && String(existing._id) !== id) throw new Error("USERNAME-IN-USE");
+			data.username = username;
+		}
+		if (changes.email !== undefined) {
+			const email = normalizeEmail(changes.email);
+			const existing = await userServices.findByEmail(email);
+			if (existing && String(existing._id) !== id) throw new Error("EMAIL-IN-USE");
+			data.email = email;
+		}
+		if (changes.password !== undefined) data.passwordHash = await hashPassword(changes.password);
+		const updated = await userServices.updateById(id, data);
+		if (!updated) throw new Error("USER-NOT-FOUND");
+		return toPublicUser(updated);
+	},
+	requestAccountDeletion: async (id: string) => {
+		const updated = await userServices.requestDeletion(id);
+		if (!updated) throw new Error("USER-NOT-FOUND");
+		return {
+			requested: true,
+			requestedAt: updated.pendingDeletionRequestedAt ?? null,
+		};
 	},
 	verifyEmail: async (rawToken: string) => {
 		const user = await userServices.consumeEmailVerificationToken(hashEmailToken(rawToken));
