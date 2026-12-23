@@ -11,17 +11,36 @@ function intervalMs() {
 
 export function startNotificationScheduler() {
 	let running = false;
+	let runId = 0;
 	const run = async () => {
-		if (running) return;
+		if (running) {
+			console.info("[notification-scheduler] skipped overlapping run");
+			return;
+		}
 		running = true;
+		const currentRunId = ++runId;
+		const startedAt = Date.now();
+		console.info(`[notification-scheduler] started run=${currentRunId}`);
 		try {
-			await notificationReminderService.generate();
-			await notificationDispatcher.dispatchDue();
+			const generated = await notificationReminderService.generate();
+			const dispatched = await notificationDispatcher.dispatchDue();
+			let maintenance: { scanned: number; deleted: number; retained: number } | undefined;
 			if (process.env.PENDING_DELETION_MAINTENANCE_ENABLED === "true") {
-				await runPendingDeletionMaintenance();
+				maintenance = await runPendingDeletionMaintenance();
 			}
+			console.info("[notification-scheduler] completed", {
+				runId: currentRunId,
+				generated,
+				dispatched,
+				maintenance,
+				durationMs: Date.now() - startedAt,
+			});
 		} catch (error) {
-			console.error("Error al procesar tareas programadas", error);
+			console.error("[notification-scheduler] failed", {
+				runId: currentRunId,
+				durationMs: Date.now() - startedAt,
+				error: error instanceof Error ? error.message : "unknown error",
+			});
 		} finally {
 			running = false;
 		}
