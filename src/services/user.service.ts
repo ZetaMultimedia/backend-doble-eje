@@ -29,6 +29,7 @@ export interface UpdateUserData {
 	role?: USER_ROLE;
 	isActive?: boolean;
 	notificationPreferences?: NotificationPreferences;
+	availabilityWeekdays?: number[];
 	emailVerified?: boolean;
 	emailVerificationTokenHash?: string;
 	emailVerificationExpiresAt?: Date;

@@ -15,6 +15,7 @@ import {
 } from "../validators/auth.validator.js";
 import { deliveryLocationControllers } from "../controllers/deliveryLocation.controller.js";
 import { deliveryLocationBodyValidator } from "../validators/deliveryLocation.validator.js";
+import { availabilityPreferencesBody } from "../validators/availabilityPreferences.validator.js";
 
 const authRouter = Router();
 const authRateLimiter = createAuthRateLimiter();
@@ -60,6 +61,14 @@ authRouter.patch(
 	notificationPreferencesBody,
 	handleValidation,
 	authControllers.updateNotificationPreferences,
+);
+authRouter.get("/availability-preferences", requireAuth, authControllers.availabilityPreferences);
+authRouter.patch(
+	"/availability-preferences",
+	requireAuth,
+	availabilityPreferencesBody,
+	handleValidation,
+	authControllers.updateAvailabilityPreferences,
 );
 authRouter.post(
 	"/verify-email",
