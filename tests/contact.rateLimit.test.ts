@@ -19,6 +19,9 @@ const { default: app } = await import("../src/app.js");
 
 const validInquiry = {
 	name: "Ana Gómez",
+	lastName: "Pérez",
+	dni: "30123456",
+	address: "Av. Siempre Viva 123",
 	email: "ana@test.com",
 	message: "Quisiera saber si tienen amoladoras de 115 mm en stock.",
 };

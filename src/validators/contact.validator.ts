@@ -2,6 +2,7 @@ import { body, param, query } from "express-validator";
 import { INQUIRY_STATUS, INQUIRY_TYPE } from "../models/inquiry.model.js";
 
 const PHONE_PATTERN = /^[0-9+()\s-]{6,30}$/;
+const DNI_PATTERN = /^[0-9.\s-]{7,20}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_AVAILABILITY_WINDOWS = 5;
 
@@ -44,6 +45,17 @@ const createInquiryBody = [
 	text("name")
 		.isLength({ min: 2, max: 80 })
 		.withMessage("El nombre debe tener entre 2 y 80 caracteres"),
+	text("lastName")
+		.isLength({ min: 2, max: 80 })
+		.withMessage("El apellido debe tener entre 2 y 80 caracteres"),
+	body("dni")
+		.isString()
+		.trim()
+		.matches(DNI_PATTERN)
+		.withMessage("DNI inválido"),
+	text("address")
+		.isLength({ min: 5, max: 200 })
+		.withMessage("La dirección debe tener entre 5 y 200 caracteres"),
 	body("email")
 		.isString()
 		.trim()
@@ -87,7 +99,11 @@ const createInquiryBody = [
 				return value;
 			}
 		})
-		.if((_value, { req }) => req.body?.type === INQUIRY_TYPE.VISIT)
+		.if(
+			(_value, { req }) =>
+				req.body?.type === INQUIRY_TYPE.VISIT &&
+				(!Array.isArray(req.body?.availabilityWeekdays) || req.body.availabilityWeekdays.length === 0),
+		)
 		.isArray({ min: 1, max: MAX_AVAILABILITY_WINDOWS })
 		.withMessage("Elegí entre 1 y 5 opciones de disponibilidad"),
 	body("availabilityWindows")
@@ -131,6 +147,37 @@ const createInquiryBody = [
 			return true;
 		})
 		.withMessage("Las opciones deben tener fecha desde dentro de 2 días y un horario válido"),
+	body("availabilityWeekdays")
+		.customSanitizer((value) => {
+			if (typeof value !== "string") return value;
+			try {
+				return JSON.parse(value);
+			} catch {
+				return value;
+			}
+		})
+		.optional({ values: "falsy" })
+		.isArray({ max: 6 })
+		.withMessage("Elegí hasta 6 días disponibles"),
+	body("availabilityWeekdays")
+		.optional({ values: "falsy" })
+		.custom((days) => {
+			if (!Array.isArray(days) || !days.every((day) => Number.isInteger(day) && day >= 1 && day <= 6)) {
+				throw new Error("Los días disponibles deben ser de lunes a sábado");
+			}
+			if (new Set(days).size !== days.length) throw new Error("No repitas días disponibles");
+			return true;
+		}),
+	body("availabilityWeekdays")
+		.custom((_value, { req }) => {
+			if (req.body?.type !== INQUIRY_TYPE.VISIT) return true;
+			const weekdays = Array.isArray(req.body?.availabilityWeekdays) ? req.body.availabilityWeekdays : [];
+			const windows = Array.isArray(req.body?.availabilityWindows) ? req.body.availabilityWindows : [];
+			if (weekdays.length === 0 && windows.length === 0) {
+				throw new Error("Elegí días disponibles o agregá una fecha específica");
+			}
+			return true;
+		}),
 	text("message")
 		.isLength({ min: 10, max: 1000 })
 		.withMessage("El mensaje debe tener entre 10 y 1000 caracteres"),

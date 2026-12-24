@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 interface StoredInquiry {
 	_id: string;
 	name: string;
+	lastName: string;
+	dni: string;
+	address: string;
 	email: string;
 	phone?: string;
 	type: string;
@@ -119,6 +122,9 @@ function inDays(days: number) {
 
 const validInquiry = {
 	name: "Ana Gómez",
+	lastName: "Pérez",
+	dni: "30123456",
+	address: "Av. Siempre Viva 123",
 	email: "Ana@Test.com",
 	message: "Quisiera saber si tienen amoladoras de 115 mm en stock.",
 };
@@ -343,6 +349,35 @@ describe("POST /api/contact", () => {
 			timeFrom: "09:00",
 			timeTo: "12:00",
 		});
+	});
+
+	it("accepts reusable Monday-to-Saturday availability without specific dates", async () => {
+		const res = await request(app)
+			.post("/api/contact")
+			.send({
+				...validInquiry,
+				type: "VISIT",
+				phone: "3815551234",
+				availabilityWeekdays: [1, 3, 6],
+			});
+
+		expect(res.status).toBe(201);
+		expect(db.inquiries[0].availabilityWeekdays).toEqual([1, 3, 6]);
+		expect(db.inquiries[0].availabilityWindows).toEqual([]);
+	});
+
+	it("rejects Sunday in reusable availability", async () => {
+		const res = await request(app)
+			.post("/api/contact")
+			.send({
+				...validInquiry,
+				type: "VISIT",
+				phone: "3815551234",
+				availabilityWeekdays: [0],
+			});
+
+		expect(res.status).toBe(400);
+		expect(fields(res)).toContain("availabilityWeekdays");
 	});
 
 	it("requires availability windows for visit inquiries", async () => {
