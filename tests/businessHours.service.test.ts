@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	addBusinessHours,
+	isBusinessDay,
 	validateScheduledDate,
 	type BusinessHoursConfig,
 } from "../src/services/businessHours.service.js";
@@ -56,5 +57,15 @@ describe("business hours scheduling policy", () => {
 		const valid = new Date("2026-12-29T13:00:00.000Z");
 
 		expect(validateScheduledDate(valid, now, config)).toEqual({ ok: true });
+	});
+
+	it("rejects Sundays and configured holidays", () => {
+		const now = new Date("2026-12-21T13:00:00.000Z");
+
+		expect(isBusinessDay(new Date("2026-12-25T13:00:00.000Z"), config)).toBe(false);
+		expect(validateScheduledDate(new Date("2027-01-03T13:00:00.000Z"), now, config)).toEqual({
+			ok: false,
+			code: "NON_WORKING_DAY",
+		});
 	});
 });

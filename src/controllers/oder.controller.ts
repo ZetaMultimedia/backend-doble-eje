@@ -10,6 +10,10 @@ const ERRORS: Record<string, [number, string]> = {
 	"ORDER-FORBIDDEN": [403, "No podés ver esta orden"],
 	"CANNOT-CANCEL-ORDER": [409, "Este pedido ya no se puede cancelar"],
 	"INVALID-TRANSITION": [409, "El pedido no puede pasar a ese estado"],
+	"SCHEDULED-DATE-MINIMUM_BUSINESS_HOURS": [400, "La fecha debe estar a 48 horas hábiles como mínimo"],
+	"SCHEDULED-DATE-MAXIMUM_DAYS": [400, "La fecha no puede superar los 30 días"],
+	"SCHEDULED-DATE-INVALID_DATE": [400, "La fecha programada es inválida"],
+	"SCHEDULED-DATE-NON_WORKING_DAY": [400, "La fecha cae en un día no laborable"],
 	// 52 - endpoint/payment. Also what the second of two simultaneous reviews gets.
 	"INVALID-PAYMENT-TRANSITION": [409, "El pago no puede pasar a ese estado"],
 	"CUSTOMER-NOT-FOUND": [400, "No hay un cliente con ese email"],

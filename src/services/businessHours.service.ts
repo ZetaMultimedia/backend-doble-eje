@@ -1,5 +1,4 @@
 export const BUENOS_AIRES_TIMEZONE = "America/Argentina/Buenos_Aires";
-const HOURS_IN_DAY = 24;
 const MS_PER_HOUR = 60 * 60 * 1000;
 
 export type BusinessHoursWindow = {
@@ -24,7 +23,10 @@ type LocalParts = {
 
 type DateValidationResult =
 	| { ok: true }
-	| { ok: false; code: "INVALID_DATE" | "MINIMUM_BUSINESS_HOURS" | "MAXIMUM_DAYS" };
+	| {
+			ok: false;
+			code: "INVALID_DATE" | "MINIMUM_BUSINESS_HOURS" | "MAXIMUM_DAYS" | "NON_WORKING_DAY";
+	  };
 
 const localPartsFormatter = new Map<string, Intl.DateTimeFormat>();
 
@@ -114,6 +116,11 @@ function getWindows(config: BusinessHoursConfig, date: string) {
 	return config.weekly[getWeekday(date)] ?? [];
 }
 
+export function isBusinessDay(date: Date, config: BusinessHoursConfig) {
+	const localDate = dateKey(getLocalParts(date, config.timezone));
+	return getWindows(config, localDate).length > 0;
+}
+
 export function addBusinessHours(start: Date, hours: number, config: BusinessHoursConfig) {
 	if (!Number.isFinite(hours) || hours < 0) throw new Error("Business hours must be non-negative");
 	if (hours === 0) return new Date(start);
@@ -153,8 +160,9 @@ export function validateScheduledDate(
 	}
 
 	const minimum = addBusinessHours(now, 48, config);
-	const maximum = new Date(now.getTime() + 30 * HOURS_IN_DAY * MS_PER_HOUR);
+	const maximum = new Date(now.getTime() + 30 * 24 * MS_PER_HOUR);
 	if (scheduledAt < minimum) return { ok: false, code: "MINIMUM_BUSINESS_HOURS" };
 	if (scheduledAt > maximum) return { ok: false, code: "MAXIMUM_DAYS" };
+	if (!isBusinessDay(scheduledAt, config)) return { ok: false, code: "NON_WORKING_DAY" };
 	return { ok: true };
 }

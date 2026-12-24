@@ -4,6 +4,8 @@ import { NOTIFICATION_EVENT } from "../models/notification.model.js";
 import { inquiryAttachmentStorage } from "../services/inquiryAttachmentStorage.service.js";
 import { inquiryServices } from "../services/inquiry.service.js";
 import { notificationEventService } from "../services/notificationEvent.service.js";
+import { businessHoursSettingsService } from "../services/businessHoursSettings.service.js";
+import { validateScheduledDate } from "../services/businessHours.service.js";
 import {
 	type UploadedInquiryAttachmentFile,
 	validateInquiryAttachmentFiles,
@@ -92,6 +94,14 @@ export const inquiryUseCases = {
 
 	update: async (id: string, changes: UpdateInput) => {
 		if (!isValidObjectId(id)) throw new Error("INQUIRY-NOT-FOUND");
+		if (changes.scheduledVisitAt !== undefined && changes.scheduledVisitAt !== null) {
+			const result = validateScheduledDate(
+				changes.scheduledVisitAt,
+				new Date(),
+				await businessHoursSettingsService.getConfig(),
+			);
+			if (!result.ok) throw new Error(`SCHEDULED-DATE-${result.code}`);
+		}
 		const allowed: UpdateInput = {};
 		if (changes.status !== undefined) allowed.status = changes.status;
 		if (changes.notes !== undefined) allowed.notes = changes.notes;

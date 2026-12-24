@@ -37,9 +37,9 @@ beforeEach(() => {
 });
 
 describe("inquiry visit notification integration", () => {
-	it("emits a confirmation notification for an owned scheduled visit", async () => {
-		const scheduledVisitAt = new Date("2026-12-30T14:00:00.000Z");
+	const scheduledVisitAt = new Date(Date.now() + 12 * 24 * 60 * 60 * 1000);
 
+	it("emits a confirmation notification for an owned scheduled visit", async () => {
 		await inquiryUseCases.update(inquiryId.toString(), { scheduledVisitAt });
 
 		expect(state.emit).toHaveBeenCalledWith({
@@ -58,7 +58,7 @@ describe("inquiry visit notification integration", () => {
 		state.update.mockResolvedValue({ _id: inquiryId, status: INQUIRY_STATUS.VISIT_SCHEDULED });
 
 		await inquiryUseCases.update(inquiryId.toString(), {
-			scheduledVisitAt: new Date("2026-12-30T14:00:00.000Z"),
+			scheduledVisitAt,
 		});
 
 		expect(state.emit).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe("inquiry visit notification integration", () => {
 
 		await expect(
 			inquiryUseCases.update(inquiryId.toString(), {
-				scheduledVisitAt: new Date("2026-12-30T14:00:00.000Z"),
+				scheduledVisitAt,
 			}),
 		).resolves.toMatchObject({ _id: inquiryId });
 	});

@@ -279,7 +279,7 @@ describe("GET /api/orders/:id/tracking", () => {
 			.send({
 				status: "SCHEDULED",
 				delivery_address: "Av. Principal 123",
-				scheduled_delivery_date: "2026-12-21",
+				scheduled_delivery_date: new Date(Date.now() + 12 * 24 * 60 * 60 * 1000).toISOString(),
 				scheduled_delivery_day: 1,
 				delivery_zone_name: "Centro",
 			});

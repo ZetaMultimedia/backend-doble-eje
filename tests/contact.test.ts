@@ -561,7 +561,8 @@ describe("Admin endpoints", () => {
 		await seed();
 		const admin = sessionFor(USER_ROLE.ADMIN);
 		const id = db.inquiries[1]._id;
-		const scheduledVisitAt = "2026-05-20T14:30:00.000Z";
+		const scheduledVisitAt = new Date(Date.now() + 12 * 24 * 60 * 60 * 1000).toISOString();
+		const updatedScheduledVisitAt = new Date(Date.now() + 13 * 24 * 60 * 60 * 1000).toISOString();
 
 		const res = await request(app)
 			.patch(`/api/contact/${id}`)
@@ -577,9 +578,9 @@ describe("Admin endpoints", () => {
 		const updated = await request(app)
 			.patch(`/api/contact/${id}`)
 			.set("Cookie", admin)
-			.send({ scheduledVisitAt: "2026-05-21T10:00:00.000Z" });
+			.send({ scheduledVisitAt: updatedScheduledVisitAt });
 		expect(updated.status).toBe(200);
-		expect(new Date(updated.body.scheduledVisitAt).toISOString()).toBe("2026-05-21T10:00:00.000Z");
+		expect(new Date(updated.body.scheduledVisitAt).toISOString()).toBe(updatedScheduledVisitAt);
 	});
 
 	it("clears the scheduled visit date with null", async () => {
@@ -590,7 +591,7 @@ describe("Admin endpoints", () => {
 		await request(app)
 			.patch(`/api/contact/${id}`)
 			.set("Cookie", admin)
-			.send({ scheduledVisitAt: "2026-05-20T14:30:00.000Z" });
+			.send({ scheduledVisitAt: new Date(Date.now() + 12 * 24 * 60 * 60 * 1000).toISOString() });
 
 		const cleared = await request(app)
 			.patch(`/api/contact/${id}`)
