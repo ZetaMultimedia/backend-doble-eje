@@ -4,11 +4,26 @@ const state = vi.hoisted(() => ({
 	resources: [] as { public_id: string; created_at: string }[],
 	referenced: [] as string[],
 	destroy: vi.fn(),
+	runs: [] as object[],
 }));
 
 vi.mock("../src/models/product.model.js", () => ({
 	ProductModel: {
 		distinct: vi.fn(async () => state.referenced),
+	},
+}));
+
+vi.mock("../src/models/maintenanceRun.model.js", () => ({
+	MaintenanceRunModel: {
+		create: vi.fn(async (run: object) => {
+			state.runs.push(run);
+			return run;
+		}),
+		findOne: vi.fn(() => ({
+			sort: vi.fn().mockReturnValue({
+				lean: vi.fn().mockResolvedValue(null),
+			}),
+		})),
 	},
 }));
 
@@ -37,6 +52,7 @@ beforeEach(() => {
 	state.referenced = [];
 	state.destroy.mockReset();
 	state.destroy.mockResolvedValue({ result: "ok" });
+	state.runs = [];
 	productImageMaintenanceConfig.deleteEnabled = false;
 });
 

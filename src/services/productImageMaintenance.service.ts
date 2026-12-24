@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { ProductModel } from "../models/product.model.js";
 import { cloudinary } from "../config/cloudinary.js";
 import { productImageMaintenanceConfig } from "../config/productImageMaintenance.js";
+import { MaintenanceRunModel } from "../models/maintenanceRun.model.js";
 
 let running = false;
 const completedReports = new Set<string>();
@@ -58,6 +59,7 @@ export async function runProductImageMaintenance(
 ): Promise<ProductImageMaintenanceResult> {
 	if (running) throw new Error("PRODUCT-IMAGE-MAINTENANCE-OVERLAPPING");
 	running = true;
+	const startedAt = new Date();
 	try {
 		const cutoff = new Date(now.getTime() - productImageMaintenanceConfig.graceMs);
 		const resources = await listManagedResources();
@@ -81,7 +83,10 @@ export async function runProductImageMaintenance(
 			dryRun: !deleteEnabled,
 		};
 
-		if (completedReports.has(key)) return base;
+		if (completedReports.has(key)) {
+			await recordRun(startedAt, base);
+			return base;
+		}
 		const candidates = resources.filter((resource) => {
 			if (referencedIds.has(resource.public_id)) {
 				base.skippedReferenced += 1;
@@ -97,6 +102,7 @@ export async function runProductImageMaintenance(
 		if (!deleteEnabled) {
 			base.wouldDelete = candidates.length;
 			completedReports.add(key);
+			await recordRun(startedAt, base);
 			return base;
 		}
 
@@ -114,10 +120,72 @@ export async function runProductImageMaintenance(
 			}
 		}
 		if (base.failed === 0) completedReports.add(key);
+		await recordRun(startedAt, base);
 		return base;
+	} catch (error) {
+		await MaintenanceRunModel.create({
+			job: "product-image-orphan-maintenance",
+			status: "FAILED",
+			dryRun: !(options.deleteEnabled ?? productImageMaintenanceConfig.deleteEnabled),
+			scanned: 0,
+			candidates: 0,
+			deleted: 0,
+			skipped: 0,
+			failed: 1,
+			startedAt,
+			completedAt: new Date(),
+			error: error instanceof Error ? error.message : "unknown error",
+		}).catch(() => undefined);
+		throw error;
 	} finally {
 		running = false;
 	}
+}
+
+async function recordRun(startedAt: Date, result: ProductImageMaintenanceResult) {
+	await MaintenanceRunModel.create({
+		job: "product-image-orphan-maintenance",
+		reportKey: result.reportKey,
+		status: result.failed > 0 ? "FAILED" : "COMPLETED",
+		dryRun: result.dryRun,
+		scanned: result.scanned,
+		candidates: result.candidates,
+		deleted: result.deleted,
+		skipped: result.skippedRecent + result.skippedReferenced,
+		failed: result.failed,
+		startedAt,
+		completedAt: new Date(),
+	});
+}
+
+export async function getProductImageMaintenanceStatus() {
+	const lastRun = await MaintenanceRunModel.findOne({ job: "product-image-orphan-maintenance" })
+		.sort({ completedAt: -1 })
+		.lean();
+	return {
+		config: {
+			enabled: productImageMaintenanceConfig.enabled,
+			deleteEnabled: productImageMaintenanceConfig.deleteEnabled,
+			folder: productImageMaintenanceConfig.folder,
+			graceMs: productImageMaintenanceConfig.graceMs,
+			batchSize: productImageMaintenanceConfig.batchSize,
+		},
+		lastRun: lastRun
+			? {
+					status: lastRun.status,
+					reportKey: lastRun.reportKey ?? null,
+					dryRun: lastRun.dryRun,
+					scanned: lastRun.scanned,
+					candidates: lastRun.candidates,
+					deleted: lastRun.deleted,
+					skipped: lastRun.skipped,
+					failed: lastRun.failed,
+					startedAt: lastRun.startedAt,
+					completedAt: lastRun.completedAt,
+					error: lastRun.error ?? null,
+				}
+			: null,
+	};
 }
 
 export { productImageMaintenanceConfig };
