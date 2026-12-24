@@ -28,6 +28,7 @@ interface User {
 	passwordResetTokenHash?: string;
 	passwordResetExpiresAt?: Date;
 	notificationPreferences: NotificationPreferences;
+	availabilityWeekdays: number[];
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -106,6 +107,16 @@ const userSchema = new Schema<User>(
 				Object.values(NOTIFICATION_EVENT).map((event) => [event, { type: Boolean, default: true }]),
 			),
 			timezone: { type: String, trim: true, default: "UTC" },
+		},
+		availabilityWeekdays: {
+			type: [Number],
+			default: [],
+			validate: {
+				validator: (days: number[]) =>
+					days.length <= 6 && days.every((day) => Number.isInteger(day) && day >= 1 && day <= 6) &&
+					new Set(days).size === days.length,
+				message: "Los días disponibles deben ser de lunes a sábado y no repetirse",
+			},
 		},
 	},
 	{ timestamps: true },

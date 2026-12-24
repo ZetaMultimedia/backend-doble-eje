@@ -157,6 +157,18 @@ export const authUseCases = {
 		if (!updated) throw new Error("USER-NOT-FOUND");
 		return updated.notificationPreferences;
 	},
+	availabilityPreferences: async (id: string) => {
+		const user = await userServices.findById(id);
+		if (!user) throw new Error("USER-NOT-FOUND");
+		return user.availabilityWeekdays ?? [];
+	},
+	updateAvailabilityPreferences: async (id: string, weekdays: number[]) => {
+		const user = await userServices.findById(id);
+		if (!user) throw new Error("USER-NOT-FOUND");
+		const updated = await userServices.updateById(id, { availabilityWeekdays: weekdays });
+		if (!updated) throw new Error("USER-NOT-FOUND");
+		return updated.availabilityWeekdays;
+	},
 	updateProfile: async (
 		id: string,
 		changes: { firstName?: string; lastName?: string; username?: string; email?: string; password?: string },

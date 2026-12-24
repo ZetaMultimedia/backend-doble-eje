@@ -124,6 +124,27 @@ export const authControllers = {
 			return res.status(500).json({ message: "Error interno del servidor" });
 		}
 	},
+	availabilityPreferences: async (req: Request, res: Response) => {
+		try {
+			const weekdays = await authUseCases.availabilityPreferences(req.user!.id);
+			return res.status(200).json({ weekdays });
+		} catch (error) {
+			if (errorCode(error) === "USER-NOT-FOUND") return res.status(404).json({ message: "Usuario no encontrado" });
+			console.error("Error al obtener disponibilidad", error);
+			return res.status(500).json({ message: "Error interno del servidor" });
+		}
+	},
+	updateAvailabilityPreferences: async (req: Request, res: Response) => {
+		try {
+			const { weekdays } = matchedData(req, { locations: ["body"] }) as { weekdays: number[] };
+			const updated = await authUseCases.updateAvailabilityPreferences(req.user!.id, weekdays);
+			return res.status(200).json({ weekdays: updated });
+		} catch (error) {
+			if (errorCode(error) === "USER-NOT-FOUND") return res.status(404).json({ message: "Usuario no encontrado" });
+			console.error("Error al actualizar disponibilidad", error);
+			return res.status(500).json({ message: "Error interno del servidor" });
+		}
+	},
 	verifyEmail: async (req: Request, res: Response) => {
 		try {
 			const { token } = matchedData(req, { locations: ["body"] });

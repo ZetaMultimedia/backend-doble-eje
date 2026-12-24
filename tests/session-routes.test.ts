@@ -14,6 +14,7 @@ interface StoredUser {
 		events: Record<string, boolean>;
 		timezone: string;
 	};
+	availabilityWeekdays: number[];
 }
 
 const store = vi.hoisted(() => ({ users: [] as StoredUser[], nextId: 1 }));
@@ -28,10 +29,17 @@ vi.mock("../src/services/user.service.js", () => ({
 		findByEmail: async () => null,
 		create: async () => null,
 		list: async () => ({ users: [], total: 0 }),
-		updateById: async (id: string, data: { notificationPreferences: StoredUser["notificationPreferences"] }) => {
+		updateById: async (
+			id: string,
+			data: {
+				notificationPreferences?: StoredUser["notificationPreferences"];
+				availabilityWeekdays?: number[];
+			},
+		) => {
 			const user = store.users.find((entry) => entry._id === id);
 			if (!user) return null;
-			user.notificationPreferences = data.notificationPreferences;
+			if (data.notificationPreferences) user.notificationPreferences = data.notificationPreferences;
+			if (data.availabilityWeekdays) user.availabilityWeekdays = data.availabilityWeekdays;
 			return user;
 		},
 	},
@@ -70,6 +78,7 @@ function cookieFor(role: (typeof USER_ROLE)[keyof typeof USER_ROLE]) {
 			events: { VISIT_CONFIRMED: true },
 			timezone: "UTC",
 		},
+		availabilityWeekdays: [],
 	});
 	return `access_token=${signAccessToken({ id, role }).token}`;
 }
@@ -223,6 +232,45 @@ describe("/api/auth/notification-preferences", () => {
 					.set("Cookie", cookie)
 					.send({ timezone: "UTC", password: "should-not-pass" })
 			).status,
+		).toBe(400);
+	});
+});
+
+describe("/api/auth/availability-preferences", () => {
+	it("requires authentication and returns an empty default", async () => {
+		expect((await request(app).get("/api/auth/availability-preferences")).status).toBe(401);
+
+		const res = await request(app)
+			.get("/api/auth/availability-preferences")
+			.set("Cookie", cookieFor(USER_ROLE.CLIENT));
+
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ weekdays: [] });
+	});
+
+	it("updates reusable Monday-to-Saturday preferences", async () => {
+		const cookie = cookieFor(USER_ROLE.CLIENT);
+		const updated = await request(app)
+			.patch("/api/auth/availability-preferences")
+			.set("Cookie", cookie)
+			.send({ weekdays: [1, 3, 6] });
+
+		expect(updated.status).toBe(200);
+		expect(updated.body).toEqual({ weekdays: [1, 3, 6] });
+		expect(
+			(await request(app).get("/api/auth/availability-preferences").set("Cookie", cookie)).body,
+		).toEqual({ weekdays: [1, 3, 6] });
+	});
+
+	it("rejects Sunday and duplicate preferences", async () => {
+		const cookie = cookieFor(USER_ROLE.CLIENT);
+		expect(
+			(await request(app).patch("/api/auth/availability-preferences").set("Cookie", cookie).send({ weekdays: [0] }))
+				.status,
+		).toBe(400);
+		expect(
+			(await request(app).patch("/api/auth/availability-preferences").set("Cookie", cookie).send({ weekdays: [2, 2] }))
+				.status,
 		).toBe(400);
 	});
 });
