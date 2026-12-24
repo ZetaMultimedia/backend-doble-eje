@@ -15,6 +15,18 @@ function handleError(res: Response, error: unknown, context: string) {
 	if (error instanceof Error && error.message === "INQUIRY-NOT-FOUND") {
 		return res.status(404).json({ message: "Consulta no encontrada" });
 	}
+	if (error instanceof Error && error.message === "SCHEDULED-DATE-MINIMUM_BUSINESS_HOURS") {
+		return res.status(400).json({ message: "La fecha debe estar a 48 horas hábiles como mínimo" });
+	}
+	if (error instanceof Error && error.message === "SCHEDULED-DATE-MAXIMUM_DAYS") {
+		return res.status(400).json({ message: "La fecha no puede superar los 30 días" });
+	}
+	if (error instanceof Error && error.message === "SCHEDULED-DATE-INVALID_DATE") {
+		return res.status(400).json({ message: "La fecha programada es inválida" });
+	}
+	if (error instanceof Error && error.message === "SCHEDULED-DATE-NON_WORKING_DAY") {
+		return res.status(400).json({ message: "La fecha cae en un día no laborable" });
+	}
 	if (error instanceof Error && error.name === "ValidationError") {
 		return res.status(400).json({ message: "Datos inválidos" });
 	}

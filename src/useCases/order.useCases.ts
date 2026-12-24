@@ -13,6 +13,8 @@ import { ZoneModel } from "../models/zone.model.js";
 import { NOTIFICATION_EVENT } from "../models/notification.model.js";
 import { notificationEventService } from "../services/notificationEvent.service.js";
 import { publicPaymentConfig } from "../config/payment.config.js";
+import { businessHoursSettingsService } from "../services/businessHoursSettings.service.js";
+import { validateScheduledDate } from "../services/businessHours.service.js";
 
 type ManualData = Partial<Pick<Order,
 	"source" | "customer_name" | "history" | "payment_method" |
@@ -45,6 +47,15 @@ function reservedQuantities(order: Pick<Order, "items">) {
 		quantities.set(id, (quantities.get(id) ?? 0) + item.quantity);
 	}
 	return [...quantities];
+}
+
+async function validateDeliveryDate(date: Date) {
+	const result = validateScheduledDate(
+		date,
+		new Date(),
+		await businessHoursSettingsService.getConfig(),
+	);
+	if (!result.ok) throw new Error(`SCHEDULED-DATE-${result.code}`);
 }
 
 interface newOrderItem {
@@ -251,6 +262,9 @@ export const orderUseCases = {
 			} = {},
 		) => {
 		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
+		if (deliveryInput.scheduled_delivery_date !== undefined) {
+			await validateDeliveryDate(deliveryInput.scheduled_delivery_date);
+		}
 		const order = await orderServices.getById(id);
 		if (!order) throw new Error("ORDER-NOT-FOUND");
 			const transitions: Record<ORDER_STATUS, ORDER_STATUS[]> = {
@@ -330,6 +344,9 @@ export const orderUseCases = {
 		},
 	) => {
 		if (!isValidObjectId(id)) throw new Error("ORDER-NOT-FOUND");
+		if (deliveryInput.scheduled_delivery_date !== undefined) {
+			await validateDeliveryDate(deliveryInput.scheduled_delivery_date);
+		}
 		const deliveryZoneId = deliveryInput.delivery_zone_id
 			? new Types.ObjectId(deliveryInput.delivery_zone_id)
 			: undefined;

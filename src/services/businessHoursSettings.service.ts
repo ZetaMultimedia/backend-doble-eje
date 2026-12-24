@@ -35,9 +35,13 @@ function toResponse(settings: BusinessHoursSettings | null) {
 export const businessHoursSettingsService = {
 	defaultConfig: () => DEFAULT_CONFIG,
 
-	get: async () => toResponse(await BusinessHoursModel.findOne({ key: "default" }).lean()),
+	get: async () => {
+		if (BusinessHoursModel.db.readyState !== 1) return toResponse(null);
+		return toResponse(await BusinessHoursModel.findOne({ key: "default" }).lean());
+	},
 
 	getConfig: async () => {
+		if (BusinessHoursModel.db.readyState !== 1) return DEFAULT_CONFIG;
 		const settings = await BusinessHoursModel.findOne({ key: "default" }).lean();
 		if (!settings) return DEFAULT_CONFIG;
 		return toConfig(settings as BusinessHoursSettings);
