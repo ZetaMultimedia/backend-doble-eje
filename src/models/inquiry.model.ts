@@ -18,11 +18,15 @@ enum INQUIRY_STATUS {
 
 interface Inquiry {
 	name: string;
+	lastName: string;
+	dni: string;
+	address: string;
 	email: string;
 	phone?: string;
 	type: INQUIRY_TYPE;
 	preferredDate?: Date;
 	preferredTime?: string;
+	availabilityWeekdays: number[];
 	availabilityWindows: AvailabilityWindow[];
 	scheduledVisitAt?: Date;
 	message: string;
@@ -52,6 +56,9 @@ interface AvailabilityWindow {
 const inquirySchema = new Schema<Inquiry>(
 	{
 		name: { type: String, required: true, trim: true, maxlength: 80 },
+		lastName: { type: String, required: true, trim: true, maxlength: 80 },
+		dni: { type: String, required: true, trim: true, maxlength: 20 },
+		address: { type: String, required: true, trim: true, maxlength: 200 },
 		email: { type: String, required: true, trim: true, lowercase: true, maxlength: 120 },
 		phone: { type: String, trim: true, maxlength: 30 },
 		type: {
@@ -62,6 +69,16 @@ const inquirySchema = new Schema<Inquiry>(
 		},
 		preferredDate: { type: Date },
 		preferredTime: { type: String, trim: true, maxlength: 50 },
+		availabilityWeekdays: {
+			type: [Number],
+			default: [],
+			validate: {
+				validator: (days: number[]) =>
+					days.length <= 6 && days.every((day) => Number.isInteger(day) && day >= 1 && day <= 6) &&
+					new Set(days).size === days.length,
+				message: "Los días disponibles deben ser de lunes a sábado y no repetirse",
+			},
+		},
 		availabilityWindows: {
 			type: [
 				{

@@ -47,11 +47,15 @@ export const inquiryControllers = {
 			const data = matchedData(req, { locations: ["body"] });
 			const inquiry = await inquiryUseCases.create({
 				name: data.name,
+				lastName: data.lastName,
+				dni: data.dni,
+				address: data.address,
 				email: data.email,
 				phone: data.phone,
 				type: data.type,
 				preferredDate: data.preferredDate,
 				preferredTime: data.preferredTime,
+				availabilityWeekdays: data.availabilityWeekdays,
 				availabilityWindows: data.availabilityWindows,
 				message: data.message,
 				userId: req.user?.id,

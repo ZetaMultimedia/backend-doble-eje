@@ -13,11 +13,15 @@ import {
 
 interface CreateInput {
 	name: string;
+	lastName: string;
+	dni: string;
+	address: string;
 	email: string;
 	phone?: string;
 	type?: INQUIRY_TYPE;
 	preferredDate?: Date;
 	preferredTime?: string;
+	availabilityWeekdays?: number[];
 	availabilityWindows?: AvailabilityWindow[];
 	message: string;
 	userId?: string;
@@ -54,11 +58,15 @@ export const inquiryUseCases = {
 
 			return await inquiryServices.create({
 				name: input.name,
+				lastName: input.lastName,
+				dni: input.dni,
+				address: input.address,
 				email: input.email,
 				phone: input.phone || undefined,
 				type: input.type ?? INQUIRY_TYPE.GENERAL,
 				preferredDate: input.preferredDate,
 				preferredTime: input.preferredTime || undefined,
+				availabilityWeekdays: input.type === INQUIRY_TYPE.VISIT ? input.availabilityWeekdays ?? [] : [],
 				availabilityWindows:
 					input.type === INQUIRY_TYPE.VISIT ? input.availabilityWindows ?? [] : [],
 				message: input.message,
