@@ -16,5 +16,11 @@ maintenanceRouter.get(
 	requireRoles(...ADMIN_ROLES),
 	maintenanceControllers.productImageOrphans,
 );
+maintenanceRouter.get(
+	"/product-images/status",
+	requireAuth,
+	requireRoles(...ADMIN_ROLES),
+	maintenanceControllers.productImageStatus,
+);
 
 export { maintenanceRouter };
