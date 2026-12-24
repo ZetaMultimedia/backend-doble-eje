@@ -84,6 +84,15 @@ export const productServices = {
 			runValidators: true,
 		}).populate("category_id", "name");
 	},
+	addImage: async (id: string, image: Product["images"][number]) =>
+		ProductModel.findByIdAndUpdate(id, { $push: { images: image } }, { returnDocument: "after", runValidators: true })
+			.populate("category_id", "name"),
+	removeImage: async (id: string, publicId: string) =>
+		ProductModel.findOneAndUpdate(
+			{ _id: id, "images.public_id": publicId },
+			{ $pull: { images: { public_id: publicId } } },
+			{ returnDocument: "after" },
+		).populate("category_id", "name"),
 	deactivate: async (id: string, requestedBy: string) => {
 		return await ProductModel.findByIdAndUpdate(
 			id,

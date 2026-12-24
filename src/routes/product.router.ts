@@ -7,6 +7,7 @@ import {
 	requireRoles,
 } from "../middleware/auth.middleware.js";
 import { handleValidation } from "../validators/auth.validator.js";
+import { uploadProductImage } from "../middleware/productImage.middleware.js";
 import {
 	compatibleQuery,
 	createProductBody,
@@ -79,6 +80,8 @@ productRouter.post(
 	handleValidation,
 	productControllers.duplicate,
 );
+productRouter.post("/:id/images", adminOnly, productIdParam, uploadProductImage, productControllers.uploadImage);
+productRouter.delete("/:id/images/:public_id", adminOnly, productIdParam, productControllers.removeImage);
 productRouter.delete(
 	"/:id/permanent",
 	adminOnly,

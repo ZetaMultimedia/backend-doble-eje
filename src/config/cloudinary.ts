@@ -14,6 +14,9 @@ const DEFAULT_INQUIRY_ATTACHMENT_MIME_TYPES = [
   "image/png",
   "image/webp",
 ];
+const DEFAULT_PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const DEFAULT_PRODUCT_IMAGE_MAX_FILES = 8;
+const DEFAULT_PRODUCT_IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function appEnvironment(): AppEnvironment {
   const value = process.env.NODE_ENV?.trim().toLowerCase();
@@ -72,6 +75,12 @@ function getInquiryAttachmentFolder(): string {
   return `${DEFAULT_RECEIPTS_FOLDER}/${environment}/contact-inquiries`;
 }
 
+function getProductImageFolder(): string {
+  const explicit = readEnv("CLOUDINARY_PRODUCT_IMAGES_FOLDER");
+  if (explicit) return explicit.replace(/\/+$/, "");
+  return `doble-eje/${environment}/product-images`;
+}
+
 cloudinary.config({
   cloud_name: readEnv("CLOUDINARY_CLOUD_NAME"),
   api_key: readEnv("CLOUDINARY_API_KEY"),
@@ -95,4 +104,19 @@ export const inquiryAttachmentUploadConfig = {
   ),
 } as const;
 
-export { cloudinary, environment, getInquiryAttachmentFolder, getReceiptFolder };
+export const productImageUploadConfig = {
+  folder: getProductImageFolder(),
+  maxBytes: readPositiveInt(readEnv("CLOUDINARY_PRODUCT_IMAGE_MAX_BYTES"), DEFAULT_PRODUCT_IMAGE_MAX_BYTES),
+  maxFiles: Math.min(
+    readPositiveInt(readEnv("CLOUDINARY_PRODUCT_IMAGE_MAX_FILES"), DEFAULT_PRODUCT_IMAGE_MAX_FILES),
+    DEFAULT_PRODUCT_IMAGE_MAX_FILES,
+  ),
+  mimeTypes: (() => {
+    const configured = readMimeTypes(
+      readEnv("CLOUDINARY_PRODUCT_IMAGE_MIME_TYPES") ?? DEFAULT_PRODUCT_IMAGE_MIME_TYPES.join(","),
+    ).filter((mime) => DEFAULT_PRODUCT_IMAGE_MIME_TYPES.includes(mime));
+    return configured.length > 0 ? configured : [...DEFAULT_PRODUCT_IMAGE_MIME_TYPES];
+  })(),
+} as const;
+
+export { cloudinary, environment, getInquiryAttachmentFolder, getProductImageFolder, getReceiptFolder };

@@ -1,6 +1,7 @@
 import { notificationDispatcher } from "./notificationDispatcher.service.js";
 import { notificationReminderService } from "./notificationReminder.service.js";
 import { runPendingDeletionMaintenance } from "./pendingDeletionMaintenance.service.js";
+import { runProductImageMaintenance } from "./productImageMaintenance.service.js";
 
 const DEFAULT_INTERVAL_MS = 60_000;
 
@@ -28,11 +29,16 @@ export function startNotificationScheduler() {
 			if (process.env.PENDING_DELETION_MAINTENANCE_ENABLED === "true") {
 				maintenance = await runPendingDeletionMaintenance();
 			}
+			let productImageMaintenance;
+			if (process.env.PRODUCT_IMAGE_MAINTENANCE_ENABLED === "true") {
+				productImageMaintenance = await runProductImageMaintenance();
+			}
 			console.info("[notification-scheduler] completed", {
 				runId: currentRunId,
 				generated,
 				dispatched,
 				maintenance,
+				productImageMaintenance,
 				durationMs: Date.now() - startedAt,
 			});
 		} catch (error) {
