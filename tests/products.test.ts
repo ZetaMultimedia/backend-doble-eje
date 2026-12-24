@@ -27,6 +27,10 @@ const db = vi.hoisted(() => ({
 	nextId: 1,
 	lastList: undefined as unknown,
 }));
+const imageStorage = vi.hoisted(() => ({
+	upload: vi.fn(),
+	remove: vi.fn(),
+}));
 
 const newId = () => String(db.nextId++).padStart(24, "a");
 
@@ -97,6 +101,18 @@ vi.mock("../src/services/product.service.js", () => ({
 			if (changes.category_id) product.category_id = String(changes.category_id);
 			return product;
 		},
+		addImage: async (id: string, image: { url: string; public_id: string }) => {
+			const product = db.products.find((stored) => stored._id === id);
+			if (!product) return null;
+			product.images.push(image);
+			return product;
+		},
+		removeImage: async (id: string, publicId: string) => {
+			const product = db.products.find((stored) => stored._id === id);
+			if (!product || !product.images.some((image) => image.public_id === publicId)) return null;
+			product.images = product.images.filter((image) => image.public_id !== publicId);
+			return product;
+		},
 		deactivate: async (id: string) => {
 			const product = db.products.find((stored) => stored._id === id);
 			if (!product) return null;
@@ -111,6 +127,10 @@ vi.mock("../src/services/product.service.js", () => ({
 		countReferences: async () => 0,
 		categoryExists: async (id: string) => db.categories.has(id),
 	},
+}));
+
+vi.mock("../src/services/productImageStorage.service.js", () => ({
+	productImageStorage: imageStorage,
 }));
 
 process.env.JWT_SECRET = "test-secret";
@@ -144,6 +164,13 @@ beforeEach(() => {
 	db.products.length = 0;
 	db.categories = new Set([CATEGORY, OTHER_CATEGORY]);
 	db.nextId = 1;
+	imageStorage.upload.mockResolvedValue({
+		url: "https://res.cloudinary.com/test/image/upload/product-image.jpg",
+		public_id: "doble-eje/staging/product-images/product-image",
+	});
+	imageStorage.remove.mockResolvedValue(undefined);
+	imageStorage.upload.mockClear();
+	imageStorage.remove.mockClear();
 });
 
 describe("POST /api/products", () => {
@@ -476,6 +503,65 @@ describe("DELETE /api/products/:id", () => {
 			.delete(`/api/products/${"0".repeat(24)}`)
 			.set("Cookie", sessionFor(USER_ROLE.ADMIN));
 		expect(res.status).toBe(404);
+	});
+});
+
+describe("POST/DELETE /api/products/:id/images", () => {
+	it("allows only admins to upload a product image and persists metadata", async () => {
+		const created = await request(app).post("/api/products").set("Cookie", sessionFor(USER_ROLE.ADMIN)).send(validProduct);
+		const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+
+		const anonymous = await request(app)
+			.post(`/api/products/${created.body._id}/images`)
+			.attach("image", image, { filename: "tool.jpg", contentType: "image/jpeg" });
+		expect(anonymous.status).toBe(401);
+
+		const uploaded = await request(app)
+			.post(`/api/products/${created.body._id}/images`)
+			.set("Cookie", sessionFor(USER_ROLE.ADMIN))
+			.attach("image", image, { filename: "tool.jpg", contentType: "image/jpeg" });
+		expect(uploaded.status).toBe(201);
+		expect(uploaded.body.images).toEqual([
+			{
+				url: "https://res.cloudinary.com/test/image/upload/product-image.jpg",
+				public_id: "doble-eje/staging/product-images/product-image",
+			},
+		]);
+		expect(imageStorage.upload).toHaveBeenCalledTimes(1);
+	});
+
+	it("rejects invalid image content and removes a stored image on product persistence failure", async () => {
+		const created = await request(app).post("/api/products").set("Cookie", sessionFor(USER_ROLE.ADMIN)).send(validProduct);
+		const invalid = await request(app)
+			.post(`/api/products/${created.body._id}/images`)
+			.set("Cookie", sessionFor(USER_ROLE.ADMIN))
+			.attach("image", Buffer.from("not an image"), { filename: "tool.jpg", contentType: "image/jpeg" });
+		expect(invalid.status).toBe(400);
+		expect(imageStorage.upload).not.toHaveBeenCalled();
+
+		const missing = await request(app)
+			.post(`/api/products/${"0".repeat(24)}/images`)
+			.set("Cookie", sessionFor(USER_ROLE.ADMIN))
+			.attach("image", Buffer.from([0xff, 0xd8, 0xff, 0xd9]), {
+				filename: "tool.jpg",
+				contentType: "image/jpeg",
+			});
+		expect(missing.status).toBe(404);
+		expect(imageStorage.remove).not.toHaveBeenCalled();
+	});
+
+	it("removes an associated image from the product and Cloudinary", async () => {
+		const created = await request(app).post("/api/products").set("Cookie", sessionFor(USER_ROLE.ADMIN)).send({
+			...validProduct,
+			images: [{ url: "https://example.com/existing.jpg", public_id: "legacy/existing" }],
+		});
+		const removed = await request(app)
+			.delete(`/api/products/${created.body._id}/images/${encodeURIComponent("legacy/existing")}`)
+			.set("Cookie", sessionFor(USER_ROLE.ADMIN));
+
+		expect(removed.status).toBe(200);
+		expect(removed.body.images).toEqual([]);
+		expect(imageStorage.remove).toHaveBeenCalledWith("legacy/existing");
 	});
 });
 

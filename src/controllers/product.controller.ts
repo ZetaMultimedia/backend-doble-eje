@@ -45,6 +45,15 @@ function handleError(res: Response, error: unknown, context: string) {
 			.status(400)
 			.json({ message: "La categoría no existe o está inactiva" });
 	}
+	if (code === "PRODUCT-IMAGE-LIMIT-REACHED") {
+		return res.status(409).json({ message: "El producto alcanzó el máximo de imágenes" });
+	}
+	if (code === "PRODUCT-IMAGE-NOT-FOUND") {
+		return res.status(404).json({ message: "Imagen de producto no encontrada" });
+	}
+	if (code === "PRODUCT-IMAGE-STORAGE-UNAVAILABLE") {
+		return res.status(503).json({ message: "El almacenamiento de imágenes no está disponible" });
+	}
 	if (error instanceof Error && error.name === "ValidationError") {
 		return res
 			.status(400)
@@ -55,6 +64,26 @@ function handleError(res: Response, error: unknown, context: string) {
 }
 
 export const productControllers = {
+	uploadImage: async (req: Request, res: Response) => {
+		try {
+			if (!req.file) return res.status(400).json({ message: "Enviá una imagen" });
+			const product = await productUseCases.uploadImage(req.params.id as string, req.file.buffer);
+			return res.status(201).json(product);
+		} catch (error) {
+			return handleError(res, error, "upload product image");
+		}
+	},
+	removeImage: async (req: Request, res: Response) => {
+		try {
+			const product = await productUseCases.removeImage(
+				req.params.id as string,
+				decodeURIComponent(req.params.public_id as string),
+			);
+			return res.status(200).json(product);
+		} catch (error) {
+			return handleError(res, error, "remove product image");
+		}
+	},
 	list: async (req: Request, res: Response) => {
 		try {
 			const queryParams = matchedData(req, { locations: ["query"] });

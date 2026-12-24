@@ -7,6 +7,8 @@ import {
 	productServices,
 	ProductChanges,
 } from "../services/product.service.js";
+import { productImageStorage } from "../services/productImageStorage.service.js";
+import { productImageUploadConfig } from "../config/cloudinary.js";
 
 const SORTS: Record<string, Record<string, SortOrder>> = {
 	newest: { createdAt: -1 },
@@ -70,6 +72,32 @@ async function assertSubcategory(subcategoryId: string, categoryId: string) {
 }
 
 export const productUseCases = {
+	uploadImage: async (id: string, buffer: Buffer) => {
+		if (!isValidObjectId(id)) throw new Error("PRODUCT-NOT-FOUND");
+		const product = await productServices.findById(id);
+		if (!product) throw new Error("PRODUCT-NOT-FOUND");
+		if (product.images.length >= productImageUploadConfig.maxFiles) throw new Error("PRODUCT-IMAGE-LIMIT-REACHED");
+
+		const image = await productImageStorage.upload(buffer);
+		try {
+			const updated = await productServices.addImage(id, image);
+			if (!updated) throw new Error("PRODUCT-NOT-FOUND");
+			return updated;
+		} catch (error) {
+			await productImageStorage.remove(image.public_id).catch(() => undefined);
+			throw error;
+		}
+	},
+	removeImage: async (id: string, publicId: string) => {
+		if (!isValidObjectId(id) || !publicId.trim()) throw new Error("PRODUCT-NOT-FOUND");
+		const product = await productServices.findById(id);
+		const image = product?.images.find((entry) => entry.public_id === publicId);
+		if (!image) throw new Error("PRODUCT-IMAGE-NOT-FOUND");
+		const updated = await productServices.removeImage(id, publicId);
+		if (!updated) throw new Error("PRODUCT-IMAGE-NOT-FOUND");
+		await productImageStorage.remove(image.public_id);
+		return updated;
+	},
 	// Public catalog: only active products. The admin panel can include the
 	// inactive ones (the controller only allows it for admins).
 	list: async ({ page, limit, category, search, sort, includeInactive, inactiveOnly, subcategory }: ListQuery) => {
