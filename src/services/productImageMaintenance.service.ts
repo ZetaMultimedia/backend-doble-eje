@@ -24,6 +24,11 @@ interface ProductImageMaintenanceResult {
 interface ManagedResource {
 	public_id: string;
 	created_at: string;
+	secure_url?: string;
+}
+
+function isCloudinaryUrl(url: string) {
+	return /(^|\/\/)(res\.)?cloudinary\.com\//i.test(url);
 }
 
 function reportKey(folder: string, cutoff: Date, resources: ManagedResource[], deleteEnabled: boolean) {
@@ -51,6 +56,60 @@ async function listManagedResources(): Promise<ManagedResource[]> {
 	return (result.resources ?? []).filter(
 		(resource: ManagedResource) => resource.public_id.startsWith(`${productImageMaintenanceConfig.folder}/`),
 	);
+}
+
+export async function getProductImageInventory() {
+	const resources = await listManagedResources();
+	const products = await ProductModel.find({
+		"images.0": { $exists: true },
+	})
+		.select("_id name images updatedAt active hidden")
+		.lean();
+	const resourceByPublicId = new Map(resources.map((resource) => [resource.public_id, resource]));
+	const assignedPublicIds = new Set<string>();
+	const assignedImages = products.flatMap((product) =>
+		product.images.map((image) => {
+			assignedPublicIds.add(image.public_id);
+			const resource = resourceByPublicId.get(image.public_id);
+			return {
+				publicId: image.public_id,
+				url: resource?.secure_url ?? image.url,
+				createdAt: resource?.created_at ?? null,
+				isCloudinary: resource ? true : isCloudinaryUrl(image.url),
+				orphan: false,
+				product: {
+					id: String(product._id),
+					name: product.name,
+				},
+			};
+		}),
+	);
+	return {
+		images: [
+			...assignedImages,
+			...resources
+				.filter((resource) => !assignedPublicIds.has(resource.public_id))
+				.map((resource) => ({
+				publicId: resource.public_id,
+				url: resource.secure_url ?? "",
+				createdAt: resource.created_at,
+				isCloudinary: true,
+				orphan: true,
+				product: null,
+			})),
+		],
+		recentProducts: products
+			.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+			.slice(0, 25)
+			.map((product) => ({
+					id: String(product._id),
+					name: product.name,
+					updatedAt: product.updatedAt,
+					active: product.active,
+					hidden: product.hidden,
+					images: product.images.length,
+			})),
+	};
 }
 
 export async function runProductImageMaintenance(
